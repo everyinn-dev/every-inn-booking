@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { Be_Vietnam_Pro } from "next/font/google";
 import "./globals.css";
 import "./booking.css";
+import "./season-christmas.css"; // SEASON: inert unless <html data-season="christmas">
 import HotelSchema from "../components/HotelSchema";
+import SeasonLayer from "../components/season/SeasonLayer"; // SEASON
+import { activeSeason } from "../data/season"; // SEASON
 
 const beVietnamPro = Be_Vietnam_Pro({
 	variable: "--font",
@@ -74,7 +77,7 @@ export default function RootLayout({
 	children: React.ReactNode;
 }>) {
 	return (
-		<html lang="vi">
+		<html lang="vi" data-season={activeSeason() ?? undefined}>
 			<head>
 				<link rel="preconnect" href="https://res.cloudinary.com" crossOrigin="anonymous" />
 				<link rel="dns-prefetch" href="https://res.cloudinary.com" />
@@ -90,6 +93,7 @@ export default function RootLayout({
 				className={`${beVietnamPro.variable} antialiased`}
 			>
 				{children}
+				<SeasonLayer /> {/* SEASON */}
 			</body>
 		</html>
 	);
