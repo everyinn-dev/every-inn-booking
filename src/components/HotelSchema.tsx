@@ -141,7 +141,7 @@ export default function HotelSchema() {
           {
             '@type': 'Offer',
             name: 'Combo 3 Giờ - Haven',
-            price: '349000',
+            price: '369000',
             priceCurrency: 'VND',
             availability: 'https://schema.org/InStock',
             validFrom: '2026-01-01',
@@ -150,7 +150,7 @@ export default function HotelSchema() {
           {
             '@type': 'Offer',
             name: 'Qua Đêm (21:00 - 09:00) - Haven',
-            price: '549000',
+            price: '569000',
             priceCurrency: 'VND',
             availability: 'https://schema.org/InStock',
             validFrom: '2026-01-01',
@@ -191,7 +191,7 @@ export default function HotelSchema() {
           {
             '@type': 'Offer',
             name: 'Combo 3 Giờ - Signature',
-            price: '369000',
+            price: '389000',
             priceCurrency: 'VND',
             availability: 'https://schema.org/InStock',
             validFrom: '2026-01-01',
@@ -200,7 +200,7 @@ export default function HotelSchema() {
           {
             '@type': 'Offer',
             name: 'Qua Đêm (21:00 - 09:00) - Signature',
-            price: '629000',
+            price: '649000',
             priceCurrency: 'VND',
             availability: 'https://schema.org/InStock',
             validFrom: '2026-01-01',
