@@ -1,0 +1,205 @@
+/* ================================================================
+   🎄 CHRISTMAS SKIN — a removable visual overlay.
+   Everything is scoped to html[data-season="christmas"], so with the
+   attribute absent this file does nothing. No layout, copy or logic is
+   changed here: only colours, ornaments and the decorative snow layer.
+   Switch: src/data/season.ts · Remove: see the note there.
+   ================================================================ */
+
+html[data-season="christmas"] {
+  --xm-red: #d62839;
+  --xm-red-dark: #b01f2e;
+  --xm-green: #0f8a4f;
+  --xm-gold: #f2c14e;
+  --xm-snow: #ffffff;
+}
+
+/* ── Snow (decorative layer, never intercepts input) ───────────── */
+html[data-season="christmas"] .season-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  overflow: hidden;
+}
+html[data-season="christmas"] .season-flake {
+  position: absolute;
+  top: -20px;
+  border-radius: 50%;
+  background: var(--xm-snow);
+  opacity: 0.8;
+  filter: blur(0.3px);
+  animation: xm-fall linear infinite;
+}
+@keyframes xm-fall {
+  from { transform: translate3d(0, -20px, 0); }
+  to   { transform: translate3d(var(--drift, 0px), 105vh, 0); }
+}
+@media (max-width: 767px) {
+  html[data-season="christmas"] .season-flake:nth-child(n + 15) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-season="christmas"] .season-layer { display: none; }
+}
+
+/* ── Header: string of lights + Santa hat on the logo ──────────── */
+html[data-season="christmas"] .site-header { border-bottom-color: transparent; }
+html[data-season="christmas"] .site-header::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: -9px;
+  height: 10px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 10px 5px, var(--xm-red) 0 3.5px, transparent 4.5px) 0 0 / 60px 10px repeat-x,
+    radial-gradient(circle at 25px 5px, var(--xm-gold) 0 3.5px, transparent 4.5px) 0 0 / 60px 10px repeat-x,
+    radial-gradient(circle at 40px 5px, var(--xm-green) 0 3.5px, transparent 4.5px) 0 0 / 60px 10px repeat-x,
+    radial-gradient(circle at 55px 5px, #fff 0 3.5px, transparent 4.5px) 0 0 / 60px 10px repeat-x;
+  filter: drop-shadow(0 0 3px rgba(242, 193, 78, 0.65));
+}
+html[data-season="christmas"] .site-header .logo { position: relative; }
+html[data-season="christmas"] .site-header .logo::before {
+  content: '';
+  position: absolute;
+  left: -7px; top: -9px;
+  width: 26px; height: 26px;
+  z-index: 1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 24C6 10 14 3 27 5c-6 3-5 9-3 19z' fill='%23d62839'/%3E%3Crect x='2' y='22' width='26' height='7' rx='3.5' fill='%23fff'/%3E%3Ccircle cx='27' cy='6' r='3.6' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat;
+  transform: rotate(-14deg);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-season="christmas"] .site-header::after { animation: xm-twinkle 2.4s ease-in-out infinite; }
+  @keyframes xm-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+}
+
+/* ── Hero: warm red/green glow, subtle ─────────────────────────── */
+html[data-season="christmas"] .hero::after {
+  background:
+    url('/season/snow-hills.svg') repeat-x left bottom / 480px 46px,
+    radial-gradient(60% 55% at 0% 100%, rgba(214, 40, 57, 0.38), transparent 70%),
+    radial-gradient(60% 55% at 100% 100%, rgba(15, 138, 79, 0.34), transparent 70%),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.25) 0%, rgba(0, 0, 0, 0.5) 100%);
+}
+
+/* ── Buttons & headings ────────────────────────────────────────── */
+html[data-season="christmas"] .btn-primary { background-color: var(--xm-red); }
+html[data-season="christmas"] .btn-primary:hover { background-color: var(--xm-red-dark); }
+html[data-season="christmas"] .section-heading h2::before {
+  content: '❄';
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.55em;
+  letter-spacing: 8px;
+  color: var(--xm-red);
+  opacity: 0.85;
+}
+html[data-season="christmas"] .pricing-section .section-heading h2::before { color: var(--xm-gold); }
+
+/* ── Pricing: promo cards go red / green with a snow cap ───────── */
+html[data-season="christmas"] .promo-showcase {
+  --promo-a-from: #ff5a68; --promo-a-to: var(--xm-red); --promo-a-ink: #ffffff;
+  --promo-b-from: #28b370; --promo-b-to: var(--xm-green); --promo-b-ink: #ffffff;
+  --promo-sticker-bg: #ffffff; --promo-sticker-ink: var(--xm-red);
+}
+html[data-season="christmas"] .promo-card--deal { --promo-sticker-ink: var(--xm-green); }
+html[data-season="christmas"] .promo-card { padding-top: 22px; }
+html[data-season="christmas"] .promo-card::after {    /* sparkle */
+  content: '✦';
+  position: absolute;
+  right: 14px; top: 16px;
+  font-size: 14px;
+  color: var(--xm-gold);
+  opacity: 0.9;
+}
+html[data-season="christmas"] .promo-kicker::before { content: '🎄 '; }
+html[data-season="christmas"] .promo-deco::before { content: '🎁'; }
+html[data-season="christmas"] .promo-money { color: var(--xm-green); }
+html[data-season="christmas"] .promo-left.is-urgent { background: #fff; color: var(--xm-red); }
+html[data-season="christmas"] .promo-card--deal .promo-left.is-urgent { color: var(--xm-green); }
+
+/* ================================================================
+   Ornaments — light SVGs live in public/season/*.svg (swap a file to
+   change the art; nothing here depends on their content).
+   ================================================================ */
+
+/* Snow caps settled on cards / panels (inside their top edge) */
+html[data-season="christmas"] :is(.room-card, .gr-card, .promo-card, .map-container, .gr-score) { position: relative; }
+html[data-season="christmas"] :is(.room-card, .gr-card, .promo-card, .map-container, .gr-score)::before {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 22px;
+  background: url('/season/snow-cap.svg') repeat-x left top / 120px 22px;
+  pointer-events: none;
+  z-index: 3;
+}
+/* the score card is not clipped, so its snow sits on top of the border */
+html[data-season="christmas"] .gr-score::before { top: -9px; left: 8px; right: 8px; }
+html[data-season="christmas"] .gr-score::after {      /* holly sprig pinned to the corner */
+  content: '';
+  position: absolute;
+  right: 10px; top: 8px;
+  width: 32px; height: 23px;
+  background: url('/season/holly.svg') no-repeat center / contain;
+  pointer-events: none;
+}
+
+/* Hero: Santa's sleigh crossing the sky */
+html[data-season="christmas"] .hero::before {
+  content: '';
+  position: absolute;
+  top: 4%; left: 0;
+  width: 210px; height: 73px;
+  background: url('/season/sleigh.svg') no-repeat center / contain;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
+  z-index: 1;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-season="christmas"] .hero::before { animation: xm-sleigh 44s linear infinite; }
+  @keyframes xm-sleigh {
+    0%   { transform: translate(-240px, 8px) rotate(-3deg); }
+    50%  { transform: translate(50vw, -10px) rotate(2deg); }
+    100% { transform: translate(calc(100vw + 40px), 8px) rotate(-3deg); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-season="christmas"] .hero::before { left: auto; right: 6%; }
+}
+@media (max-width: 599px) {
+  html[data-season="christmas"] .hero::before { width: 150px; height: 52px; top: 3%; }
+}
+
+/* Pricing: snow drifting down from the section above */
+html[data-season="christmas"] .pricing-section { position: relative; }
+html[data-season="christmas"] .pricing-section::before {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 22px;
+  background: url('/season/snow-cap.svg') repeat-x left top / 120px 22px;
+  pointer-events: none;
+}
+
+/* Footer: snow on the roof + Santa's little scene standing on it */
+html[data-season="christmas"] .site-footer { position: relative; }
+html[data-season="christmas"] .site-footer::before {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 22px;
+  background: url('/season/snow-cap.svg') repeat-x left top / 120px 22px;
+  pointer-events: none;
+}
+html[data-season="christmas"] .site-footer::after {
+  content: '';
+  position: absolute;
+  right: 4%; bottom: calc(100% - 2px);
+  width: 260px; height: 84px;
+  background: url('/season/santa-scene.svg') no-repeat center bottom / contain;
+  pointer-events: none;
+}
+@media (max-width: 599px) {
+  html[data-season="christmas"] .site-footer::after { width: 190px; height: 61px; right: 2%; }
+}
