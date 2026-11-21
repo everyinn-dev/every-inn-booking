@@ -15,17 +15,17 @@ test('Promo: Normal weekday (Wednesday 2026-11-18) applies full discount', () =>
 
   assert.equal(haven.isSale, true);
   assert.equal(haven.reason, 'promo');
-  assert.equal(haven.badgeText, '-10%');
-  assert.equal(haven.prices.combo3h, 314_100);
-  assert.equal(haven.prices.overnight, 494_100);
-  assert.equal(haven.prices.dayroom, 602_100);
+  assert.equal(haven.badgeText, '-15%');
+  assert.equal(haven.prices.combo3h, 313_650);
+  assert.equal(haven.prices.overnight, 483_650);
+  assert.equal(haven.prices.dayroom, 568_650);
 
   assert.equal(signature.isSale, true);
   assert.equal(signature.reason, 'promo');
-  assert.equal(signature.badgeText, '-10%');
-  assert.equal(signature.prices.combo3h, 332_100);
-  assert.equal(signature.prices.overnight, 566_100);
-  assert.equal(signature.prices.dayroom, 719_100);
+  assert.equal(signature.badgeText, '-15%');
+  assert.equal(signature.prices.combo3h, 330_650);
+  assert.equal(signature.prices.overnight, 551_650);
+  assert.equal(signature.prices.dayroom, 679_150);
 
   assert.equal(isSpecialDealActive(wednesday), true);
 });
@@ -36,14 +36,14 @@ test('Promo: Friday (2026-11-20) keeps dayroom at base price, discounts combo3h 
 
   const haven = getEffectivePrices('haven', friday);
   assert.equal(haven.isSale, true);
-  assert.equal(haven.prices.combo3h, 314_100);
-  assert.equal(haven.prices.overnight, 494_100);
+  assert.equal(haven.prices.combo3h, 313_650);
+  assert.equal(haven.prices.overnight, 483_650);
   assert.equal(haven.prices.dayroom, BASE_PRICES.haven.dayroom); // 669,000 unchanged
 
   const signature = getEffectivePrices('signature', friday);
   assert.equal(signature.isSale, true);
-  assert.equal(signature.prices.combo3h, 332_100);
-  assert.equal(signature.prices.overnight, 566_100);
+  assert.equal(signature.prices.combo3h, 330_650);
+  assert.equal(signature.prices.overnight, 551_650);
   assert.equal(signature.prices.dayroom, BASE_PRICES.signature.dayroom); // 799,000 unchanged
 
   assert.equal(isSpecialDealActive(friday), true);
@@ -88,7 +88,7 @@ test('Promo & SpecialDeal: Holidays (2026-11-22, 23, 24) exclude discount', () =
   }
 });
 
-test('Promo: -10% active until 2026-12-14, expired from 2026-12-15', () => {
+test('Promo: -15% active until 2026-12-14, expired from 2026-12-15', () => {
   const lastDay = new Date('2026-12-14T22:00:00+07:00'); // Monday
   assert.equal(lastDay.getDay(), 1);
   const havenLast = getEffectivePrices('haven', lastDay);
@@ -107,4 +107,25 @@ test('SpecialDeal: 3+ nights -100k active until 2026-12-31 (beyond the -10% prom
   assert.equal(isSpecialDealActive(new Date('2026-12-20T12:00:00+07:00')), true);
   assert.equal(isSpecialDealActive(new Date('2026-12-31T22:00:00+07:00')), true);
   assert.equal(isSpecialDealActive(new Date('2027-01-01T12:00:00+07:00')), false);
+});
+
+test('Promo: Sunday (2026-12-06) excludes Combo 3H from the discount, overnight & dayroom still discounted', () => {
+  const sunday = new Date('2026-12-06T12:00:00+07:00');
+  assert.equal(sunday.getDay(), 0, 'Date should be Sunday');
+
+  const haven = getEffectivePrices('haven', sunday);
+  assert.equal(haven.isSale, true);
+  assert.equal(haven.prices.combo3h, BASE_PRICES.haven.combo3h); // 369,000 unchanged
+  assert.equal(haven.prices.overnight, 483_650);
+  assert.equal(haven.prices.dayroom, 568_650);
+
+  const signature = getEffectivePrices('signature', sunday);
+  assert.equal(signature.prices.combo3h, BASE_PRICES.signature.combo3h); // 389,000 unchanged
+  assert.equal(signature.prices.overnight, 551_650);
+  assert.equal(signature.prices.dayroom, 679_150);
+});
+
+test('Base prices (2026-11-21 revision)', () => {
+  assert.deepEqual(BASE_PRICES.haven, { combo3h: 369_000, overnight: 569_000, dayroom: 669_000 });
+  assert.deepEqual(BASE_PRICES.signature, { combo3h: 389_000, overnight: 649_000, dayroom: 799_000 });
 });

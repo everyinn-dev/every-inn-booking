@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { PRICE_MANAGER, EXTRA_HOUR_FEE, getEffectivePrices, getDayName, fmtVND, isSpecialDealActive } from '../data/pricing';
 import { IgIcon } from './Icons';
 import CheckinDatePicker from './CheckinDatePicker';
+import PromoShowcase from './PromoShowcase';
 
 const IG_URL = 'https://www.instagram.com/everyinn.home/';
 const VI_DAYS_SHORT = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -34,6 +35,7 @@ function buildStatusBadge(date: Date) {
         ? `Haven ${haven.badgeText}, Signature ${signature.badgeText}`
         : (haven.badgeText || signature.badgeText);
     const isFriday = date.getDay() === 5;
+    const isSunday = date.getDay() === 0;
 
     return (
       <div className="pc-status sale">
@@ -41,6 +43,7 @@ function buildStatusBadge(date: Date) {
         <span>
           <strong>{dayName} ({dayShort})</strong> – Đang áp dụng <strong>{haven.label || promo.label} ({badgeSummary})</strong>
           {isFriday && ' (Thứ 6 không áp dụng giảm giá phòng ngày)'}
+          {isSunday && ' (Chủ nhật không áp dụng giảm giá Combo 3H)'}
         </span>
       </div>
     );
@@ -104,6 +107,8 @@ export default function Pricing() {
           <p>Chọn ngày để xem giá áp dụng — tự động cập nhật ưu đãi theo ngày.</p>
         </div>
 
+        <PromoShowcase />
+
         <div id="price-calculator" aria-live="polite">
           <div className="pc-top">
             <CheckinDatePicker
@@ -142,7 +147,7 @@ export default function Pricing() {
           <div className="pc-notes">
             <p>+ Giờ tiếp theo: {fmtVND(EXTRA_HOUR_FEE)}/h</p>
             <p>
-              ℹ️ Ưu đãi áp dụng CN – T6 (Thứ 7 &amp; các ngày Lễ 22, 23, 24/11 áp dụng giá tiêu chuẩn; Thứ 6 phòng ngày giá tiêu chuẩn).
+              ℹ️ Ưu đãi áp dụng CN – T6 (CN không giảm Combo 3H; T6 không giảm Phòng ngày). Thứ 7 &amp; các ngày Lễ 22, 23, 24/11 áp dụng giá tiêu chuẩn.
             </p>
             {specialDeal.enabled && isSpecialDealActive(date) && (
               <p className="pc-deal">
