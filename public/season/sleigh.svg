@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="90" viewBox="0 0 260 90">
+  <defs>
+    <g id="deer">
+      <ellipse cx="0" cy="0" rx="17" ry="8" fill="#8a5a3b"/>
+      <path d="M10 -3L20 -15" stroke="#8a5a3b" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="22" cy="-16" r="6.5" fill="#8a5a3b"/>
+      <circle cx="27.5" cy="-15" r="2.4" fill="#e63946"/>
+      <circle cx="24" cy="-18" r="1" fill="#2b1b10"/>
+      <path d="M19 -21C16 -30 12 -32 9 -31M17 -26C12 -27 10 -25 9 -22M23 -22C24 -31 28 -34 31 -33M25 -27C29 -29 31 -27 32 -24" stroke="#6b4226" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <path d="M-11 6L-20 17M-6 7L-10 19M9 6L16 17M13 4L24 11" stroke="#6b4226" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M-16 -3C-22 -6 -23 -11 -21 -13" stroke="#8a5a3b" stroke-width="4" stroke-linecap="round" fill="none"/>
+    </g>
+  </defs>
+  <g transform="translate(150 50)"><use href="#deer"/></g>
+  <g transform="translate(208 44)"><use href="#deer"/></g>
+  <path d="M168 48C150 52 120 54 96 56M226 42C210 46 190 50 168 48" stroke="#f2c14e" stroke-width="1.6" fill="none"/>
+  <!-- sleigh -->
+  <path d="M14 38C14 34 20 34 22 38C26 48 34 56 50 56H104C108 56 108 62 100 64H44C26 64 12 54 14 38Z" fill="#b01f2e"/>
+  <path d="M22 38C26 50 36 58 52 58H104" stroke="#f2c14e" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <path d="M8 70C40 74 96 74 124 66C128 64 126 60 122 62C98 70 44 70 12 64C8 64 6 68 8 70Z" fill="#f2c14e"/>
+  <path d="M28 70V62M64 71V64M100 69V64" stroke="#f2c14e" stroke-width="2.4"/>
+  <!-- gift sack -->
+  <path d="M24 40C20 26 36 20 46 28C52 34 48 42 44 48H28Z" fill="#a8672f"/>
+  <path d="M28 30C34 24 42 24 48 30" stroke="#f2c14e" stroke-width="2" fill="none"/>
+  <rect x="32" y="22" width="8" height="8" rx="1.5" fill="#27a65e"/><path d="M36 22V30M32 26H40" stroke="#fff" stroke-width="1.4"/>
+  <!-- Santa -->
+  <path d="M60 52C58 40 62 34 72 34C82 34 86 40 84 52Z" fill="#d62839"/>
+  <path d="M60 52H84" stroke="#fff" stroke-width="3"/>
+  <circle cx="73" cy="27" r="7" fill="#f6d2b0"/>
+  <path d="M66 30C66 38 80 38 80 30C78 33 68 33 66 30Z" fill="#fff"/>
+  <path d="M65 24C66 12 78 10 86 20C80 18 72 20 65 24Z" fill="#d62839"/>
+  <path d="M64 25C70 22 78 21 82 23" stroke="#fff" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+  <circle cx="87" cy="20" r="3.2" fill="#fff"/>
+  <circle cx="75.5" cy="26" r="1" fill="#2b1b10"/>
+  <path d="M82 42C92 40 98 36 100 30" stroke="#d62839" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <circle cx="101" cy="28" r="3" fill="#fff"/>
+</svg>
