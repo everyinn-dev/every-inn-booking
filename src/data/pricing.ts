@@ -12,13 +12,13 @@ export type RoomClassKey = 'haven' | 'signature';
 // Standard prices before any promotion. Edit to update base rates.
 export const BASE_PRICES: Record<RoomClassKey, Record<string, number>> = {
   haven: {
-    combo3h:   349_000, // Combo 3 giờ
-    overnight: 549_000, // Qua đêm  (21:00 → 09:00 hôm sau)
+    combo3h:   369_000, // Combo 3 giờ
+    overnight: 569_000, // Qua đêm  (21:00 → 09:00 hôm sau)
     dayroom:   669_000, // Phòng ngày (15:00 → 12:00 hôm sau)
   },
   signature: {
-    combo3h:   369_000,
-    overnight: 629_000,
+    combo3h:   389_000,
+    overnight: 649_000,
     dayroom:   799_000,
   },
 };
@@ -31,19 +31,19 @@ export const PRICE_MANAGER = {
   promo: {
     enabled: true,
     label: 'Ưu đãi cuối năm',
-    badgeText: '-10%',
+    badgeText: '-15%',
     days: [0, 1, 2, 3, 4, 5], // Chủ Nhật đến Thứ Sáu (Thứ 7 không áp dụng)
     startsOn: '2026-10-06' as string | null,
     endsOn: '2026-12-14' as string | null, // Gia hạn đến hết 14/12
     mode: 'percent_off' as 'percent_off' | 'percent_up' | 'manual' | 'none',
-    percentValue: 10,
+    percentValue: 15,
     percentByClass: {
-      haven: 10,     // Giảm 10% hạng Haven
-      signature: 10, // Giảm 10% hạng Signature
+      haven: 15,     // Giảm 15% hạng Haven
+      signature: 15, // Giảm 15% hạng Signature
     } as Record<RoomClassKey, number>,
     badgeTextByClass: {
-      haven: '-10%',
-      signature: '-10%',
+      haven: '-15%',
+      signature: '-15%',
     } as Record<RoomClassKey, string>,
     // Các ngày Lễ không áp dụng giảm giá (định dạng YYYY-MM-DD)
     holidays: [
@@ -51,8 +51,9 @@ export const PRICE_MANAGER = {
       '2026-11-23',
       '2026-11-24',
     ] as string[],
-    // Loại trừ giảm giá theo thứ: Thứ 6 (ngày 5) không áp dụng giảm giá phòng ngày ('dayroom')
+    // Loại trừ giảm giá theo thứ: Chủ nhật (0) không giảm phòng giờ ('combo3h'); Thứ 6 (5) không giảm phòng ngày ('dayroom')
     dayExclusions: {
+      0: ['combo3h'],
       5: ['dayroom'],
     } as Record<number, string[]>,
     manualPrices: {
