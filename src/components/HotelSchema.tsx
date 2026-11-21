@@ -27,7 +27,7 @@ export default function HotelSchema() {
     ],
     telephone: '+84906314109',
     email: 'hi.everyinn@gmail.com',
-    priceRange: '288.000₫ - 750.000₫',
+    priceRange: '314.000₫ - 799.000₫',
     currenciesAccepted: 'VND',
     paymentAccepted: 'Tiền mặt, Chuyển khoản ngân hàng (Bank Transfer)',
     checkinTime: '15:00',
@@ -141,7 +141,7 @@ export default function HotelSchema() {
           {
             '@type': 'Offer',
             name: 'Combo 3 Giờ - Haven',
-            price: '320000',
+            price: '349000',
             priceCurrency: 'VND',
             availability: 'https://schema.org/InStock',
             validFrom: '2026-01-01',
@@ -150,7 +150,7 @@ export default function HotelSchema() {
           {
             '@type': 'Offer',
             name: 'Qua Đêm (21:00 - 09:00) - Haven',
-            price: '520000',
+            price: '549000',
             priceCurrency: 'VND',
             availability: 'https://schema.org/InStock',
             validFrom: '2026-01-01',
@@ -159,7 +159,7 @@ export default function HotelSchema() {
           {
             '@type': 'Offer',
             name: 'Phòng Ngày (15:00 - 12:00) - Haven',
-            price: '620000',
+            price: '669000',
             priceCurrency: 'VND',
             availability: 'https://schema.org/InStock',
             validFrom: '2026-01-01',
@@ -191,7 +191,7 @@ export default function HotelSchema() {
           {
             '@type': 'Offer',
             name: 'Combo 3 Giờ - Signature',
-            price: '360000',
+            price: '369000',
             priceCurrency: 'VND',
             availability: 'https://schema.org/InStock',
             validFrom: '2026-01-01',
@@ -200,7 +200,7 @@ export default function HotelSchema() {
           {
             '@type': 'Offer',
             name: 'Qua Đêm (21:00 - 09:00) - Signature',
-            price: '620000',
+            price: '629000',
             priceCurrency: 'VND',
             availability: 'https://schema.org/InStock',
             validFrom: '2026-01-01',
@@ -209,7 +209,7 @@ export default function HotelSchema() {
           {
             '@type': 'Offer',
             name: 'Phòng Ngày (15:00 - 12:00) - Signature',
-            price: '750000',
+            price: '799000',
             priceCurrency: 'VND',
             availability: 'https://schema.org/InStock',
             validFrom: '2026-01-01',

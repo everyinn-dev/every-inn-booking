@@ -141,8 +141,8 @@ describe("Self-Booking Perfect Cases", () => {
     const { session: s } = (await hRes.json()).data;
     assert.equal(s.earlyHours, 2);
     assert.equal(s.lateHours, 1);
-    // Signature base 620k + (2+1)*60k = 800k
-    assert.equal(s.amountDue, 620000 + 3 * 60000);
+    // Signature base 629k + (2+1)*60k = 809k
+    assert.equal(s.amountDue, 629000 + 3 * 60000);
   });
 
   it("P7: Phone-First Booking & Session Switch Flow (Hold with Phone -> Conflict -> Force Switch)", async () => {
