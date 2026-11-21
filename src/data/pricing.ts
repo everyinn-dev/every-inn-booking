@@ -91,6 +91,9 @@ export const PRICE_MANAGER = {
 
 const VI_DAYS = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 
+/** Round to the nearest 1.000đ: ≥ 500đ rounds up, < 500đ rounds down. Integer math, so no float drift. */
+export const roundToThousand = (n: number): number => Math.floor((n + 500) / 1000) * 1000;
+
 export const fmtVND = (n: number) => n.toLocaleString('vi-VN') + 'đ';
 
 export const getDayName = (date: Date) => VI_DAYS[date.getDay()];
@@ -162,19 +165,17 @@ export function getEffectivePrices(classKey: RoomClassKey, date: Date = new Date
   let promoPrice: Record<string, number> = {};
 
   if (promo.mode === 'percent_off') {
-    const factor = 1 - percent / 100;
     promoPrice = Object.fromEntries(
       Object.entries(base).map(([k, v]) => [
         k,
-        excludedTypesToday.includes(k) ? v : Math.round(v * factor),
+        excludedTypesToday.includes(k) ? v : roundToThousand((v * (100 - percent)) / 100),
       ])
     );
   } else if (promo.mode === 'percent_up') {
-    const factor = 1 + percent / 100;
     promoPrice = Object.fromEntries(
       Object.entries(base).map(([k, v]) => [
         k,
-        excludedTypesToday.includes(k) ? v : Math.round(v * factor),
+        excludedTypesToday.includes(k) ? v : roundToThousand((v * (100 + percent)) / 100),
       ])
     );
   } else if (promo.mode === 'manual') {
