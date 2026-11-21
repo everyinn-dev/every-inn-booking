@@ -14,7 +14,7 @@ const rooms = [
   { id: "sig-302", roomNumber: "302", name: "Signature 302", roomClass: "signature", floor: 3, areaSqm: 24, maxGuests: 4 },
   { id: "haven-301", roomNumber: "301", name: "Haven 301", roomClass: "haven", floor: 3, areaSqm: 16, maxGuests: 2 },
 ];
-const base: Record<string, Record<string, number>> = { haven: { hourly: 320000, overnight: 520000, dayuse: 620000 }, signature: { hourly: 360000, overnight: 620000, dayuse: 750000 } };
+const base: Record<string, Record<string, number>> = { haven: { hourly: 349000, overnight: 549000, dayuse: 669000 }, signature: { hourly: 369000, overnight: 629000, dayuse: 799000 } };
 const today = () => new Date(Date.now() + 7 * H).toISOString().slice(0, 10);
 const plus = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00+07:00`) + n * 24 * H + 7 * H).toISOString().slice(0, 10);
 
@@ -23,7 +23,7 @@ export const storefrontDoc = () => ({
   property: { name: "Every Inn", address: "69/24L1 Nguyễn Công Hoan", hotline: "0906314109" },
   bank: { bankId: "MB", account: "0906314109999", holderName: "HO KINH DOANH EVERY INN" },
   rooms,
-  rates: { haven: { combo3h: 320000, overnight: 520000, dayroom: 620000, extraHourFee: 60000 }, signature: { combo3h: 360000, overnight: 620000, dayroom: 750000, extraHourFee: 60000 } },
+  rates: { haven: { combo3h: 349000, overnight: 549000, dayroom: 669000, extraHourFee: 60000 }, signature: { combo3h: 369000, overnight: 629000, dayroom: 799000, extraHourFee: 60000 } },
   extraGuest: { standardGuests: 2, feePerGuest: 150000, roomClasses: ["signature"] },
   hourly: { minHours: 3, firstCheckin: "08:00", lastCheckin: "21:00", slots: [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21] },
   overnight: {
