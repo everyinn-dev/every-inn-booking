@@ -12,14 +12,14 @@ export type RoomClassKey = 'haven' | 'signature';
 // Standard prices before any promotion. Edit to update base rates.
 export const BASE_PRICES: Record<RoomClassKey, Record<string, number>> = {
   haven: {
-    combo3h:   320_000, // Combo 3 giờ
-    overnight: 520_000, // Qua đêm  (21:00 → 09:00 hôm sau)
-    dayroom:   620_000, // Phòng ngày (15:00 → 12:00 hôm sau)
+    combo3h:   349_000, // Combo 3 giờ
+    overnight: 549_000, // Qua đêm  (21:00 → 09:00 hôm sau)
+    dayroom:   669_000, // Phòng ngày (15:00 → 12:00 hôm sau)
   },
   signature: {
-    combo3h:   360_000,
-    overnight: 620_000,
-    dayroom:   750_000,
+    combo3h:   369_000,
+    overnight: 629_000,
+    dayroom:   799_000,
   },
 };
 
@@ -30,11 +30,11 @@ export const EXTRA_HOUR_FEE = 60_000; // per hour
 export const PRICE_MANAGER = {
   promo: {
     enabled: true,
-    label: 'Ưu đãi tháng 11',
+    label: 'Ưu đãi cuối năm',
     badgeText: '-10%',
     days: [0, 1, 2, 3, 4, 5], // Chủ Nhật đến Thứ Sáu (Thứ 7 không áp dụng)
     startsOn: '2026-10-06' as string | null,
-    endsOn: '2026-11-30' as string | null, // Gia hạn đến hết 30/11
+    endsOn: '2026-12-14' as string | null, // Gia hạn đến hết 14/12
     mode: 'percent_off' as 'percent_off' | 'percent_up' | 'manual' | 'none',
     percentValue: 10,
     percentByClass: {
@@ -70,13 +70,13 @@ export const PRICE_MANAGER = {
   },
   specialDeal: {
     enabled: true,
-    label: 'Đặt từ 2 đêm giảm ngay 100.000đ',
+    label: 'Đặt từ 3 đêm giảm thêm 100.000đ',
     emoji: '🔥',
     appliesTo: ['overnight', 'dayroom'],
-    minUnits: 2,
+    minUnits: 3,
     flatOff: 100_000,
     startsOn: '2026-10-06' as string | null,
-    endsOn: '2026-11-30' as string | null, // Gia hạn đến hết 30/11
+    endsOn: '2026-12-31' as string | null, // Gia hạn đến hết 31/12
     // Các ngày Lễ không áp dụng giảm giá
     holidays: [
       '2026-11-22',
