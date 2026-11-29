@@ -169,4 +169,19 @@ describe("production gating invariants", () => {
     const sfRoute = readFileSync(resolve("../src/app/api/guest/storefront/route.ts"), "utf8");
     assert.match(sfRoute, /gateStorefront\(r\.data!, await branch2Enabled\(\)\)/);
   });
+
+  it("MP-4b: Premier room pages 404 while BRANCH2_ENABLED is off; photos are Cloudflare static assets with a long cache", () => {
+    const page = readFileSync(resolve("../src/app/premier/[slug]/page.tsx"), "utf8");
+    assert.match(page, /export const dynamic = ["']force-dynamic["']/);
+    assert.match(page, /if \(!branch2On\) notFound\(\);/);
+    assert.doesNotMatch(page, /generateStaticParams/);
+    // the flag check comes before anything about the room is read
+    assert.ok(page.indexOf("if (!branch2On) notFound();") < page.indexOf("getPremierRoom(slug);\n  if (!room)"));
+    const headers = readFileSync(resolve("../public/_headers"), "utf8");
+    assert.match(headers, /\/rooms\/\*\n  Cache-Control: public, max-age=2592000/);
+    for (const slug of ["pre00", "pre01", "pre02", "pre03"]) {
+      assert.ok(existsSync(resolve(`../public/rooms/premier/${slug}/01-720.webp`)), slug);
+      assert.ok(existsSync(resolve(`../public/rooms/premier/${slug}/01-1280.webp`)), slug);
+    }
+  });
 });

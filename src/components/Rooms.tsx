@@ -2,6 +2,8 @@ import React from 'react';
 import { ROOM_CLASSES, getRoomsByClass } from '../data/rooms';
 import RoomCard from './RoomCard';
 import { PREMIER } from '../data/branches';
+import { PREMIER_ROOMS } from '../data/premierRooms';
+import PremierRoomCard from './PremierRoomCard';
 
 const CLASS_META: Record<string, { tagline: string; badge: string | null }> = {
   Signature: { tagline: 'Không gian cao cấp, diện tích lớn, nhiều ánh sáng tự nhiên.', badge: 'Phổ biến nhất' },
@@ -31,7 +33,10 @@ function ClassBlock({ className }: { className: string }) {
   );
 }
 
-/** MP-4: Premier (Every Inn Cầm Bá Thước) — text card until the room photos arrive; rendered only when BRANCH2_ENABLED. */
+/**
+ * MP-4b: Premier (Every Inn Cầm Bá Thước) — landscape photo cards; rendered only when BRANCH2_ENABLED (prod off
+ * until go-live).
+ */
 function PremierBlock() {
   return (
     <div className="room-class-block" id="class-premier">
@@ -46,15 +51,15 @@ function PremierBlock() {
           </p>
         </div>
       </div>
-      <div className="room-card" style={{ padding: 'var(--sp-sm)' }}>
-        <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7, fontSize: 'var(--fz-sm)' }}>
-          {PREMIER.highlights.map((h) => (
-            <li key={h}>{h}</li>
-          ))}
-        </ul>
-        <p style={{ marginTop: 'var(--sp-xs)', fontSize: 'var(--fz-sm)', color: 'var(--c-gray-600)' }}>
-          {PREMIER.rooms.map((r) => `${r.number} (tầng ${r.floor}, ${r.area} m² · ${r.note})`).join(' · ')}
-        </p>
+      <ul className="pre-highlights">
+        {PREMIER.highlights.map((h) => (
+          <li key={h}>{h}</li>
+        ))}
+      </ul>
+      <div className="pre-grid">
+        {PREMIER_ROOMS.map((room, i) => (
+          <PremierRoomCard key={room.id} room={room} priority={i === 0} />
+        ))}
       </div>
     </div>
   );

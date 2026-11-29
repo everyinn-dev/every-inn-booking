@@ -148,3 +148,20 @@ test('MP-4 Premier: list prices 409k / 689k / 889k, never discounted by the land
   assert.deepEqual(premier.prices, BASE_PRICES.premier);
   assert.equal(premier.badgeText, '');
 });
+
+test('MP-4b Premier photo data points at existing landscape WebP files', async () => {
+  const { existsSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const { PREMIER_ROOMS } = await import('../src/data/premierRooms.ts');
+  assert.deepEqual(PREMIER_ROOMS.map((r) => [r.roomNumber, r.area, r.floor, r.photos.length]), [
+    ['PRE00', 38, 1, 4],
+    ['PRE01', 38, 1, 6],
+    ['PRE02', 40, 2, 9],
+    ['PRE03', 45, 3, 9],
+  ]);
+  for (const r of PREMIER_ROOMS) {
+    for (const p of r.photos) {
+      for (const src of [p.sm, p.lg]) assert.ok(existsSync(fileURLToPath(new URL(`../public${src}`, import.meta.url))), src);
+    }
+  }
+});
