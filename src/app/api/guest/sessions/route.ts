@@ -1,4 +1,5 @@
-import { agent, BffError, fail, guard, ok, readJson } from "@/lib/server/bff";
+import { agent, BffError, branch2Enabled, fail, guard, ok, readJson } from "@/lib/server/bff";
+import { isBranch2Room } from "@/lib/server/branches";
 import { criteriaStay, parseCriteria } from "@/lib/server/criteria";
 import { storefront } from "@/lib/server/storefront";
 
@@ -13,7 +14,9 @@ export async function POST(req: Request) {
     const body = await readJson(req);
     const c = parseCriteria(body);
     const roomId = String(body.roomId ?? "");
-    if (!/^[a-z]{3,9}-\d{3}$/.test(roomId)) throw new BffError(400, "VALIDATION_FAILED", "Chọn phòng.");
+    if (!/^[a-z]{3,9}-(\d{3}|pre\d{2})$/.test(roomId)) throw new BffError(400, "VALIDATION_FAILED", "Chọn phòng.");
+    // MP-4: a Premier (2nd branch) room can only be held once BRANCH2_ENABLED is on
+    if (isBranch2Room({ id: roomId }) && !(await branch2Enabled())) throw new BffError(400, "VALIDATION_FAILED", "Chọn phòng.");
     const nonce = String(body.clientNonce ?? "");
     if (!/^[A-Za-z0-9_-]{8,64}$/.test(nonce)) throw new BffError(400, "VALIDATION_FAILED", "Yêu cầu không hợp lệ.");
     const phone = typeof body.phone === "string" ? body.phone.trim() : null;

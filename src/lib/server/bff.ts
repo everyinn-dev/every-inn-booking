@@ -12,6 +12,8 @@ export interface BffEnv {
   AGENT_CORE?: Fetcher;
   WEB_BOOKING_ENABLED?: string;
   LOYALTY_ENABLED?: string;
+  /** MP-4: second branch (Every Inn Cầm Bá Thước, Premier). Prod "false" until the owner approves go-live. */
+  BRANCH2_ENABLED?: string;
   SEARCH_RL?: RateLimit;
   HOLD_RL?: RateLimit;
   PAID_RL?: RateLimit;
@@ -48,6 +50,16 @@ export async function webBookingEnabled(): Promise<boolean> {
 export async function loyaltyEnabled(): Promise<boolean> {
   const env = await bffEnv();
   const flag = env.LOYALTY_ENABLED ?? (typeof process !== "undefined" ? process.env?.LOYALTY_ENABLED : undefined);
+  return flag === "true";
+}
+
+/**
+ * MP-4: everything about the second branch (Premier class, Cầm Bá Thước address, branch filter) renders only when
+ * BRANCH2_ENABLED="true". Fails closed (unset / "false" / anything else = off), like webBookingEnabled().
+ */
+export async function branch2Enabled(): Promise<boolean> {
+  const env = await bffEnv();
+  const flag = env.BRANCH2_ENABLED ?? (typeof process !== "undefined" ? process.env?.BRANCH2_ENABLED : undefined);
   return flag === "true";
 }
 

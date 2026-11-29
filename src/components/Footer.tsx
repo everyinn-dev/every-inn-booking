@@ -1,8 +1,10 @@
 import React from 'react';
 import Link from 'next/link';
 import { LOGO_URL } from '@/data/rooms';
+import { BRANCH_CBT } from '@/data/branches';
 
-export default function Footer({ showSelfBooking = false }: { showSelfBooking?: boolean }) {
+/** `showBranch2` = BRANCH2_ENABLED (MP-4): the 2nd address renders only when on. */
+export default function Footer({ showSelfBooking = false, showBranch2 = false }: { showSelfBooking?: boolean; showBranch2?: boolean }) {
   return (
     <footer className="site-footer" role="contentinfo">
       <div className="container footer-inner">
@@ -20,6 +22,7 @@ export default function Footer({ showSelfBooking = false }: { showSelfBooking?: 
         <address className="footer-address">
           69/24L1 Nguyễn Công Hoan, Phường Cầu Kiệu (Quận Phú Nhuận cũ), Thành phố Hồ Chí Minh.
         </address>
+        {showBranch2 && <address className="footer-address">{BRANCH_CBT.name}: {BRANCH_CBT.address}</address>}
         <div className="footer-links">
           <a
             href="https://www.instagram.com/everyinn.home/"
