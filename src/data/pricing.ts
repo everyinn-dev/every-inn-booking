@@ -6,7 +6,8 @@
  * ─────────────────────────────────────────────────────────────────────────
  */
 
-export type RoomClassKey = 'haven' | 'signature';
+/** MP-4: premier = Every Inn Cầm Bá Thước; shown only when BRANCH2_ENABLED (see data/branches.ts). */
+export type RoomClassKey = 'haven' | 'signature' | 'premier';
 
 // ── BASE PRICES ────────────────────────────────────────────────────────────
 // Standard prices before any promotion. Edit to update base rates.
@@ -20,6 +21,11 @@ export const BASE_PRICES: Record<RoomClassKey, Record<string, number>> = {
     combo3h:   389_000,
     overnight: 649_000,
     dayroom:   799_000,
+  },
+  premier: {
+    combo3h:   409_000,
+    overnight: 689_000,
+    dayroom:   889_000,
   },
 };
 
@@ -40,10 +46,12 @@ export const PRICE_MANAGER = {
     percentByClass: {
       haven: 15,     // Giảm 15% hạng Haven
       signature: 15, // Giảm 15% hạng Signature
+      premier: 0,    // Premier: không áp dụng ưu đãi landing (ưu đãi Premier tạo trên hệ thống)
     } as Record<RoomClassKey, number>,
     badgeTextByClass: {
       haven: '-15%',
       signature: '-15%',
+      premier: '',
     } as Record<RoomClassKey, string>,
     // Các ngày Lễ không áp dụng giảm giá (định dạng YYYY-MM-DD)
     holidays: [
@@ -63,6 +71,11 @@ export const PRICE_MANAGER = {
         dayroom:   null as number | null,
       },
       signature: {
+        combo3h:   null as number | null,
+        overnight: null as number | null,
+        dayroom:   null as number | null,
+      },
+      premier: {
         combo3h:   null as number | null,
         overnight: null as number | null,
         dayroom:   null as number | null,

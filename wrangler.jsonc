@@ -45,9 +45,12 @@
 		{ "binding": "BOOKING_CORE", "service": "everyinn-booking-core" },
 		{ "binding": "AGENT_CORE", "service": "everyinn-agent-core", "entrypoint": "LandingApi" }
 	],
+	// MP-4: BRANCH2_ENABLED gates every piece of the 2nd branch (Every Inn Cầm Bá Thước / Premier). Prod stays "false"
+	// until the owner approves go-live; flip it here (prod) in its own release.
 	"vars": {
 		"WEB_BOOKING_ENABLED": "false",
-		"LOYALTY_ENABLED": "false"
+		"LOYALTY_ENABLED": "false",
+		"BRANCH2_ENABLED": "false"
 	},
 	// Workers Rate Limiting (per IP, short windows; long windows live in agent-core D1 — D4)
 	"ratelimits": [
@@ -69,7 +72,8 @@
 			],
 			"vars": {
 				"WEB_BOOKING_ENABLED": "true",
-				"LOYALTY_ENABLED": "true"
+				"LOYALTY_ENABLED": "true",
+				"BRANCH2_ENABLED": "true"
 			},
 			"ratelimits": [
 				{ "name": "SEARCH_RL", "namespace_id": "4201", "simple": { "limit": 30, "period": 60 } },

@@ -69,14 +69,14 @@ function buildStatusBadge(date: Date) {
   );
 }
 
-function PriceRow({ classKey, className, date }: { classKey: 'haven' | 'signature', className: string, date: Date }) {
+function PriceRow({ classKey, className, date }: { classKey: 'haven' | 'signature' | 'premier', className: string, date: Date }) {
   const result = getEffectivePrices(classKey, date);
 
   return (
     <tr>
       <th className="pc-row-label">
         <strong>{className}</strong>
-        <span>({classKey === 'haven' ? '101/201/301' : '102/202/302'})</span>
+        <span>({classKey === 'haven' ? '101/201/301' : classKey === 'signature' ? '102/202/302' : 'PRE00–PRE03 · Cầm Bá Thước'})</span>
       </th>
       {PRICE_TYPES.map(({ key }) => {
         const p = result.prices[key];
@@ -95,7 +95,8 @@ function PriceRow({ classKey, className, date }: { classKey: 'haven' | 'signatur
   );
 }
 
-export default function Pricing() {
+/** `showPremier` = BRANCH2_ENABLED (server flag, MP-4): the Premier row is not rendered at all when off. */
+export default function Pricing({ showPremier = false }: { showPremier?: boolean }) {
   const [date, setDate] = useState<Date>(() => new Date());
   const { specialDeal } = PRICE_MANAGER;
 
@@ -140,6 +141,7 @@ export default function Pricing() {
               <tbody id="pc-tbody">
                 <PriceRow classKey="haven" className="Haven" date={date} />
                 <PriceRow classKey="signature" className="Signature" date={date} />
+                {showPremier && <PriceRow classKey="premier" className="Premier" date={date} />}
               </tbody>
             </table>
           </div>

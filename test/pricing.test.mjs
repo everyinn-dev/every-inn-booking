@@ -139,3 +139,12 @@ test('roundToThousand: >= 500 rounds up, < 500 rounds down', () => {
   assert.equal(roundToThousand(551_500), 552_000);
   assert.equal(roundToThousand(551_499), 551_000);
 });
+
+test('MP-4 Premier: list prices 409k / 689k / 889k, never discounted by the landing promo (owner creates its own offer)', () => {
+  assert.deepEqual(BASE_PRICES.premier, { combo3h: 409_000, overnight: 689_000, dayroom: 889_000 });
+  const wednesday = new Date('2026-11-18T12:00:00+07:00');
+  const premier = getEffectivePrices('premier', wednesday);
+  assert.equal(premier.isSale, false);
+  assert.deepEqual(premier.prices, BASE_PRICES.premier);
+  assert.equal(premier.badgeText, '');
+});

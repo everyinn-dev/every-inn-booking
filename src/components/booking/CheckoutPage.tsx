@@ -13,7 +13,8 @@ import { useLongPoll, useServerCountdown } from "@/shared/booking-kit/live";
 import { LIVE_STATUSES, TIER_LABEL, type Preview, type SessionView } from "@/shared/booking-kit/types";
 import { api, copyText, downloadQrImage, roomMedia, writeActiveHold } from "@/lib/booking/client";
 
-const roomNumberOf = (s: SessionView) => s.room.id.split("-").pop() ?? s.room.id;
+// "haven-101" → "101", "premier-pre00" → "PRE00" (MP-4: Premier room numbers are alphanumeric)
+const roomNumberOf = (s: SessionView) => (s.room.id.split("-").pop() ?? s.room.id).toUpperCase();
 
 function useToast(): [string | null, (t: string) => void] {
   const [t, set] = useState<string | null>(null);
