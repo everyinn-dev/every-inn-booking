@@ -2725,13 +2725,6 @@ ul {
 }
 
 /* ── MP-4b: Premier (Every Inn Cầm Bá Thước) — landscape photo cards & gallery ──────────────── */
-.pre-highlights {
-  margin: 0 0 var(--sp-sm);
-  padding-left: 18px;
-  font-size: var(--fz-sm);
-  line-height: 1.7;
-  color: var(--c-gray-600);
-}
 .pre-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -2767,14 +2760,6 @@ ul {
 .pre-card-title h4 { font-size: var(--fz-md); font-weight: 600; margin: 0; }
 .pre-card-title h4 a { color: inherit; text-decoration: none; }
 .pre-card-price { font-size: var(--fz-sm); font-weight: 600; color: var(--c-accent); white-space: nowrap; }
-.pre-card-facts { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 8px 0 0; padding: 0; }
-.pre-card-facts li {
-  font-size: var(--fz-xs);
-  padding: 2px 8px;
-  border-radius: 50px;
-  background: var(--c-gray-100);
-  color: var(--c-gray-600);
-}
 .pre-card-desc { margin: 8px 0 0; font-size: var(--fz-sm); color: var(--c-gray-600); line-height: 1.55; }
 
 /* gallery */
@@ -2895,3 +2880,85 @@ ul {
   .pg-thumb { width: 96px; }
 }
 .pre-address { margin-top: var(--sp-xs); font-size: var(--fz-sm); color: var(--c-gray-600); }
+
+/* ── MP-4c: Premier perk, tags with icons, feature grid ─────────────────────────────────────── */
+.pre-perk {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin: 0 0 var(--sp-sm);
+  padding: 14px 16px;
+  border: 1px solid rgba(196, 161, 115, 0.45);
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, rgba(196, 161, 115, 0.16), rgba(196, 161, 115, 0.04));
+}
+.pre-perk-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--c-accent);
+  color: var(--c-white);
+}
+.pre-perk p { margin: 0; }
+.pre-perk-title { font-size: var(--fz-xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #8a6a3f; }
+.pre-perk-text { margin-top: 2px !important; font-size: var(--fz-base); font-weight: 600; color: var(--c-black); line-height: 1.4; }
+.pre-perk-note { margin-top: 4px !important; font-size: var(--fz-xs); color: var(--c-gray-600); line-height: 1.5; }
+.room-detail-content .pre-perk { margin: 0 0 var(--sp-md); }
+
+.pre-tags { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 10px 0 0; padding: 0; }
+.pre-tags li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px 4px 8px;
+  border-radius: 50px;
+  background: var(--c-gray-100);
+  color: #3a3a3a;
+  font-size: var(--fz-xs);
+  font-weight: 500;
+  line-height: 1.2;
+}
+.pre-tags li svg { color: var(--c-gray-600); }
+.pre-tags li.is-accent { background: rgba(196, 161, 115, 0.16); color: #7a5a30; font-weight: 600; }
+.pre-tags li.is-accent svg { color: #9b7440; }
+.pre-tags-lg { margin-top: 12px; }
+.pre-tags-lg li { font-size: var(--fz-sm); padding: 5px 12px 5px 10px; }
+
+.pre-common { margin-top: var(--sp-md); }
+.pre-common-title { margin: 0 0 10px; font-size: var(--fz-sm); font-weight: 600; color: var(--c-black); }
+.pre-feats { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pre-feats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 640px) {
+  .pre-feats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .room-classes .pre-feats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.pre-feats-inline { grid-template-columns: 1fr; }
+.pre-feats li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-gray-200);
+  border-radius: var(--radius-sm);
+  background: var(--c-white);
+  font-size: var(--fz-sm);
+  line-height: 1.35;
+}
+.pre-feat-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(196, 161, 115, 0.14);
+  color: #8a6a3f;
+}
+.pre-feat-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pre-feat-text small { font-size: var(--fz-xs); color: var(--c-gray-600); }
+.pre-address { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; }

@@ -2,7 +2,8 @@ import React from 'react';
 import { ROOM_CLASSES, getRoomsByClass } from '../data/rooms';
 import RoomCard from './RoomCard';
 import { PREMIER } from '../data/branches';
-import { PREMIER_ROOMS } from '../data/premierRooms';
+import { PREMIER_COMMON, PREMIER_ROOMS } from '../data/premierRooms';
+import { PremierFeatureList, PremierPerk } from './PremierParts';
 import PremierRoomCard from './PremierRoomCard';
 
 const CLASS_META: Record<string, { tagline: string; badge: string | null }> = {
@@ -34,8 +35,8 @@ function ClassBlock({ className }: { className: string }) {
 }
 
 /**
- * MP-4b: Premier (Every Inn Cầm Bá Thước) — landscape photo cards; rendered only when BRANCH2_ENABLED (prod off
- * until go-live).
+ * MP-4c: Premier (Every Inn Cầm Bá Thước) — owner copy, the day-stay perk, landscape studio cards S00–S03, then what
+ * every studio has. Rendered only when BRANCH2_ENABLED (prod off until go-live).
  */
 function PremierBlock() {
   return (
@@ -46,20 +47,18 @@ function PremierBlock() {
             {PREMIER.name}
             <span className="class-badge" style={{ marginLeft: 8 }}>Chi nhánh mới</span>
           </h3>
-          <p>
-            {PREMIER.tagline} <strong>{PREMIER.branch.name}</strong> — {PREMIER.branch.address}
-          </p>
+          <p>{PREMIER.tagline}</p>
         </div>
       </div>
-      <ul className="pre-highlights">
-        {PREMIER.highlights.map((h) => (
-          <li key={h}>{h}</li>
-        ))}
-      </ul>
+      <PremierPerk />
       <div className="pre-grid">
         {PREMIER_ROOMS.map((room, i) => (
           <PremierRoomCard key={room.id} room={room} priority={i === 0} />
         ))}
+      </div>
+      <div className="pre-common">
+        <p className="pre-common-title">Mọi studio Premier đều có</p>
+        <PremierFeatureList items={PREMIER_COMMON} />
       </div>
     </div>
   );

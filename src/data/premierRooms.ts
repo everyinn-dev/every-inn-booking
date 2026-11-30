@@ -1,31 +1,42 @@
 /**
- * data/premierRooms.ts — MP-4b: Premier rooms of Every Inn Cầm Bá Thước with their photos.
- * Rendered ONLY when BRANCH2_ENABLED="true" (home block + /premier/[id] pages; prod off until go-live).
- * Photos are landscape WebP served from this Worker's static assets (public/rooms/premier, Cloudflare CDN,
- * long cache in public/_headers): <id>/NN-720.webp for cards / phones, NN-1280.webp for wide screens.
- * Prices are not here: list prices live in data/pricing.ts (BASE_PRICES.premier) and Booking Core.
+ * data/premierRooms.ts — Premier studios S00–S03 of Every Inn Cầm Bá Thước (owner 2026-11-30, MP-4c).
+ * Rendered ONLY when BRANCH2_ENABLED="true" (home block + /premier/[slug] pages; prod off until go-live).
+ * Photos: landscape WebP served from this Worker's static assets (public/rooms/premier/<slug>, Cloudflare CDN,
+ * 30-day edge cache in public/_headers): NN-720.webp for cards / phones, NN-1280.webp for wide screens.
+ * Prices are not here: list prices live in data/pricing.ts (BASE_PRICES.premier) and in Booking Core.
+ * Booking Core ids stay premier-pre00…03 (only the shown number changed to S00…S03).
  */
-import { BRANCH_CBT } from './branches';
+import type { PremierIconKey } from '../components/PremierIcons';
 
 export interface PremierPhoto {
   /** 720 px wide (cards, phones) */
   sm: string;
-  /** 1280 px wide (desktop detail / zoom) */
+  /** 1280 px wide (desktop detail) */
   lg: string;
 }
 
+export interface PremierFeature {
+  icon: PremierIconKey;
+  label: string;
+  /** detail page only */
+  note?: string;
+}
+
 export interface PremierRoom {
+  /** Booking Core room id */
   id: string;
   slug: string;
   roomNumber: string;
   name: string;
   floor: number;
   area: number;
-  guests: number;
+  /** what the landing shows for now (owner: "tạm thời ghi 2 khách"); Core may allow more */
+  guestsLabel: string;
   kitchen: string;
+  /** what makes THIS studio different — the accent tag on the card + "Điểm nổi bật" on the page */
+  signature: PremierFeature[];
   shortDesc: string;
   description: string[];
-  amenities: string[];
   photos: PremierPhoto[];
 }
 
@@ -35,84 +46,103 @@ const photos = (slug: string, count: number): PremierPhoto[] =>
     return { sm: `/rooms/premier/${slug}/${n}-720.webp`, lg: `/rooms/premier/${slug}/${n}-1280.webp` };
   });
 
-const COMMON_AMENITIES = [
-  'Bếp riêng trong phòng',
-  'Wifi tốc độ cao',
-  'Điều hoà inverter',
-  'Nhà vệ sinh riêng',
-  'Khăn tắm, dầu gội & sữa tắm',
-  'Tự nhận phòng 24/7',
-  'Ô tô đưa đón tận cửa nhà',
+/** Every Premier studio has these (owner list). The kitchen is a tag on every card, so it is not repeated here. */
+export const PREMIER_COMMON: PremierFeature[] = [
+  { icon: 'projector', label: 'Máy chiếu 100" Full HD' },
+  { icon: 'microwave', label: 'Lò vi sóng' },
+  { icon: 'hood', label: 'Máy hút mùi' },
+  { icon: 'wifi', label: 'Wifi riêng từng phòng' },
+  { icon: 'wardrobe', label: 'Tủ quần áo' },
+  { icon: 'table', label: 'Bàn ghế cao' },
+  { icon: 'mirror', label: 'Gương toàn thân' },
+  { icon: 'street', label: 'View đường phố' },
+];
+
+/** The one perk the landing highlights (owner: only this stays from the old bullet list). */
+export const PREMIER_PERK = {
+  title: 'Đặc quyền Premier khi đặt theo ngày',
+  text: 'Check-in sớm hoặc check-out muộn tối đa 2 giờ, miễn phí.',
+  note: 'Báo Home trước ít nhất 1 đêm · tuỳ phòng trống · không áp dụng combo giờ và qua đêm.',
+};
+
+export const PREMIER_LOCATION: PremierFeature[] = [
+  { icon: 'plane', label: 'Sân bay ~15 phút' },
+  { icon: 'pin', label: 'Tân Định < 10 phút' },
+  { icon: 'car', label: 'Ô tô đón tận cửa' },
 ];
 
 export const PREMIER_ROOMS: PremierRoom[] = [
   {
     id: 'premier-pre00',
-    slug: 'pre00',
-    roomNumber: 'PRE00',
-    name: 'Premier PRE00',
+    slug: 's00',
+    roomNumber: 'S00',
+    name: 'Premier S00',
     floor: 1,
-    area: 38,
-    guests: 4,
-    kitchen: 'Bếp trong phòng',
-    shortDesc: 'Phòng 38 m² tầng 1, cửa sổ lớn đón nắng, góc làm việc và bếp riêng.',
+    area: 35,
+    guestsLabel: '2 khách',
+    kitchen: 'Bếp riêng',
+    signature: [{ icon: 'window', label: 'Cửa sổ fullsize', note: 'Khung cửa sổ lớn ngập ánh sáng, có ghế ngồi sát cửa' }],
+    shortDesc: 'Studio 35 m² với khung cửa sổ fullsize ngập nắng, bếp riêng và máy chiếu 100".',
     description: [
-      'PRE00 nằm ở tầng 1 với khung cửa sổ lớn nhìn ra mảng xanh, ghế đọc sách sát cửa và bàn tròn cho hai người — vừa nghỉ ngơi vừa làm việc thoải mái.',
-      `Phòng có bếp riêng, rộng 38 m², nhận tối đa 4 khách. ${BRANCH_CBT.name} — ô tô đưa đón vào tận cửa nhà.`,
+      'S00 là studio 35 m² ở tầng 1 với khung cửa sổ fullsize đón trọn ánh sáng, giường lớn, bàn ăn tròn và góc bếp riêng đầy đủ.',
+      'Buổi tối chỉ cần kéo rèm, bật máy chiếu 100 inch Full HD là có ngay một góc xem phim riêng tư.',
     ],
-    amenities: COMMON_AMENITIES,
-    photos: photos('pre00', 4),
+    photos: photos('s00', 11),
   },
   {
     id: 'premier-pre01',
-    slug: 'pre01',
-    roomNumber: 'PRE01',
-    name: 'Premier PRE01',
+    slug: 's01',
+    roomNumber: 'S01',
+    name: 'Premier S01',
     floor: 1,
-    area: 38,
-    guests: 4,
-    kitchen: 'Bếp trong phòng',
-    shortDesc: 'Phòng 38 m² tầng 1 tông xanh dịu, sofa sát cửa sổ và máy chiếu.',
+    area: 35,
+    guestsLabel: '2 khách',
+    kitchen: 'Bếp riêng',
+    signature: [{ icon: 'balcony', label: 'Ban công', note: 'Ban công riêng để hít thở, phơi đồ' }],
+    shortDesc: 'Studio 35 m² có ban công, tông xanh dịu mắt, bếp riêng và máy chiếu 100".',
     description: [
-      'PRE01 mang tông tường xanh dịu mắt, giường lớn, sofa trắng sát cửa sổ và máy chiếu cho buổi tối xem phim thư giãn.',
-      `Phòng có bếp riêng, rộng 38 m², nhận tối đa 4 khách. ${BRANCH_CBT.name} — ô tô đưa đón vào tận cửa nhà.`,
+      'S01 là studio 35 m² ở tầng 1 có ban công riêng, tông tường xanh dịu mắt, sofa trắng sát cửa sổ.',
+      'Bếp riêng, máy chiếu 100 inch Full HD và wifi riêng phòng — hợp cho cả nghỉ ngơi lẫn làm việc dài ngày.',
     ],
-    amenities: [...COMMON_AMENITIES, 'Máy chiếu'],
-    photos: photos('pre01', 6),
+    photos: photos('s01', 6),
   },
   {
     id: 'premier-pre02',
-    slug: 'pre02',
-    roomNumber: 'PRE02',
-    name: 'Premier PRE02',
+    slug: 's02',
+    roomNumber: 'S02',
+    name: 'Premier S02',
     floor: 2,
-    area: 40,
-    guests: 4,
-    kitchen: 'Bếp trong phòng',
-    shortDesc: 'Phòng 40 m² tầng 2 trắng sáng, bàn ăn, bếp riêng và góc sofa.',
+    area: 35,
+    guestsLabel: '2 khách',
+    kitchen: 'Bếp riêng',
+    signature: [{ icon: 'balcony', label: 'Ban công', note: 'Ban công riêng ở tầng 2' }],
+    shortDesc: 'Studio 35 m² tầng 2 có ban công, không gian trắng sáng, bàn ăn và bếp riêng.',
     description: [
-      'PRE02 rộng 40 m² ở tầng 2, không gian trắng sáng với bàn ăn nhỏ, tủ quần áo lớn, bếp riêng và góc sofa cạnh cửa kính.',
-      `Nhận tối đa 4 khách — hợp cho nhóm bạn hoặc gia đình nhỏ ở dài ngày. ${BRANCH_CBT.name} — ô tô đưa đón vào tận cửa nhà.`,
+      'S02 là studio 35 m² ở tầng 2 có ban công riêng, không gian trắng sáng với bàn ăn nhỏ, tủ quần áo lớn và bếp riêng.',
+      'Máy chiếu 100 inch Full HD, wifi riêng phòng — thoải mái cho kỳ nghỉ ngắn lẫn ở dài ngày.',
     ],
-    amenities: [...COMMON_AMENITIES, 'Máy chiếu'],
-    photos: photos('pre02', 9),
+    photos: photos('s02', 9),
   },
   {
     id: 'premier-pre03',
-    slug: 'pre03',
-    roomNumber: 'PRE03',
-    name: 'Premier PRE03',
+    slug: 's03',
+    roomNumber: 'S03',
+    name: 'Premier S03',
     floor: 3,
-    area: 45,
-    guests: 4,
+    area: 40,
+    guestsLabel: '2 khách',
     kitchen: 'Tách bếp',
-    shortDesc: 'Phòng 45 m² tầng 3 — tách bếp, sân vườn full kính ngập nắng.',
-    description: [
-      'PRE03 là phòng rộng nhất (45 m²) ở tầng 3: khu bếp tách riêng, phòng khách nhỏ với sofa và sân vườn full kính trồng cây xanh, ngập ánh sáng tự nhiên.',
-      `Nhận tối đa 4 khách, hợp cho kỳ nghỉ dài hoặc gia đình. ${BRANCH_CBT.name} — ô tô đưa đón vào tận cửa nhà.`,
+    signature: [
+      { icon: 'garden', label: 'Sân vườn kính', note: 'Sân vườn full kính có máy lạnh, ngập cây xanh' },
+      { icon: 'bedroom', label: '1 phòng ngủ tách bếp', note: 'Phòng ngủ riêng, bếp tách biệt' },
+      { icon: 'landmark', label: 'View landmark', note: 'Nhìn ra landmark thành phố' },
     ],
-    amenities: ['Tách bếp + sân vườn full kính', ...COMMON_AMENITIES.filter((a) => a !== 'Bếp riêng trong phòng')],
-    photos: photos('pre03', 9),
+    shortDesc: 'Studio 40 m² dạng 1 phòng ngủ tách bếp, sân vườn full kính có máy lạnh, view landmark.',
+    description: [
+      'S03 là phòng rộng nhất (40 m²) ở tầng 3, thiết kế dạng 1 phòng ngủ tách bếp với phòng khách nhỏ và sân vườn full kính có máy lạnh, ngập cây xanh và ánh sáng tự nhiên.',
+      'Từ sân vườn nhìn ra view landmark thành phố — lựa chọn đặc biệt cho kỳ nghỉ dài hoặc dịp kỷ niệm.',
+    ],
+    photos: photos('s03', 9),
   },
 ];
 

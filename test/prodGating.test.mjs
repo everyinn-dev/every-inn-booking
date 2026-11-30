@@ -179,7 +179,7 @@ describe("production gating invariants", () => {
     assert.ok(page.indexOf("if (!branch2On) notFound();") < page.indexOf("getPremierRoom(slug);\n  if (!room)"));
     const headers = readFileSync(resolve("../public/_headers"), "utf8");
     assert.match(headers, /\/rooms\/\*\n  Cache-Control: public, max-age=2592000/);
-    for (const slug of ["pre00", "pre01", "pre02", "pre03"]) {
+    for (const slug of ["s00", "s01", "s02", "s03"]) {
       assert.ok(existsSync(resolve(`../public/rooms/premier/${slug}/01-720.webp`)), slug);
       assert.ok(existsSync(resolve(`../public/rooms/premier/${slug}/01-1280.webp`)), slug);
     }

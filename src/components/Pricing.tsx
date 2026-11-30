@@ -76,7 +76,7 @@ function PriceRow({ classKey, className, date }: { classKey: 'haven' | 'signatur
     <tr>
       <th className="pc-row-label">
         <strong>{className}</strong>
-        <span>({classKey === 'haven' ? '101/201/301' : classKey === 'signature' ? '102/202/302' : 'PRE00–PRE03 · Cầm Bá Thước'})</span>
+        <span>({classKey === 'haven' ? '101/201/301' : classKey === 'signature' ? '102/202/302' : 'S00–S03 · Cầm Bá Thước'})</span>
       </th>
       {PRICE_TYPES.map(({ key }) => {
         const p = result.prices[key];
