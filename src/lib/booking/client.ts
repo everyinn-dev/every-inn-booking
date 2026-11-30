@@ -69,6 +69,12 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
+/**
+ * img.vietqr.io SVG → PNG via <canvas>. The SVG's embedded `<image href="data:image/png;base64,…">` is only the white
+ * frame — the QR modules are SVG <path>/<rect> drawn on top — so the WHOLE SVG must be rendered; never fall back to
+ * the embedded PNG (it downloads a frame without a QR). Canvas failure → null → the caller asks the guest to
+ * long-press the image instead.
+ */
 async function svgTextToPngBlob(svgText: string): Promise<Blob | null> {
   if (typeof Image !== "undefined" && typeof document !== "undefined") {
     try {
@@ -97,15 +103,8 @@ async function svgTextToPngBlob(svgText: string): Promise<Blob | null> {
       });
       if (png) return png;
     } catch {
-      /* fallback to embedded base64 png below */
+      /* canvas unavailable / tainted → null */
     }
-  }
-  const m = svgText.match(/data:image\/png;base64,([A-Za-z0-9+/=]+)/);
-  if (m?.[1]) {
-    const bin = atob(m[1]);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return new Blob([bytes], { type: "image/png" });
   }
   return null;
 }
