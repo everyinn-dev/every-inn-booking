@@ -45,12 +45,12 @@
 		{ "binding": "BOOKING_CORE", "service": "everyinn-booking-core" },
 		{ "binding": "AGENT_CORE", "service": "everyinn-agent-core", "entrypoint": "LandingApi" }
 	],
-	// MP-4: BRANCH2_ENABLED gates every piece of the 2nd branch (Every Inn Cầm Bá Thước / Premier). Prod stays "false"
-	// until the owner approves go-live; flip it here (prod) in its own release.
+	// MP-4: BRANCH2_ENABLED gates every piece of the 2nd branch (Every Inn Cầm Bá Thước / Premier).
+	// MP-6: prod "true" since the owner's go-live 2026-11-30 (Core prop-02 active). Back to "false" = hide branch 2 again.
 	"vars": {
 		"WEB_BOOKING_ENABLED": "false",
 		"LOYALTY_ENABLED": "false",
-		"BRANCH2_ENABLED": "false",
+		"BRANCH2_ENABLED": "true",
 		// RP-4: room pages show each room's own price from Booking Core; the home price table is not rendered.
 		"ROOM_PRICING_ENABLED": "true"
 	},
