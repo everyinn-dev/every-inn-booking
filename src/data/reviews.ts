@@ -73,13 +73,64 @@ export interface BranchReviews {
   branchName: string;
   source: { rating: number | null; count: number; url: string };
   reviews: GoogleReview[];
+  /** shown under the heading (e.g. reviews written before a rename / merger) */
+  note?: string;
 }
+
+/**
+ * Every Inn Cầm Bá Thước — Google Maps place 0xe86325c0ccfb2f90 (formerly "Manor Staycation & Home", merged into
+ * Every Inn in 2026). Hand-picked from the Business Profile on 2026-12-01: 4,8★ / 35 reviews. Text verbatim,
+ * no photos yet (add downloaded copies under /public/reviews/cbt/ when the owner picks them).
+ */
+export const CBT_REVIEWS: GoogleReview[] = [
+  {
+    name: 'Thanh Mai',
+    stars: 5,
+    text: 'Cái home này nó chill nó sang mà nó privite xĩu 🥹 Phòng đầy đủ tiện nghi từ bếp đến máy chiếu, phòng thì thơmm. Bồ tui mê chỗ này roài đó nha home',
+    photos: [],
+  },
+  {
+    name: 'Vi Hà',
+    stars: 5,
+    text: 'Mình vs ny lên SG chơi vô tình biết đến chỗ này, ko gian sáng sủa bài trí decor đẹp, có máy chiếu bếp nấu các thứ đầy đủ, WC hơi bé nma với nhu cầu của mình thì ko vấn đề gì. Mở ngăn bếp thấy chủ home có vẻ OCD giúng mình :))))) nchung khá ưng & sẽ quay lại',
+    photos: [],
+  },
+  {
+    name: 'Thuy Trang Nguyen',
+    stars: 5,
+    text: 'Manor không làm mình thất vọng chút nào 🌹. Khu vực ở gần khu Phan Xích Long ăn uống cafe siêu tiện, phòng rộng rãi và thoáng. Có bé mèo lễ tân thân thiện cute vô cùng 🫶🏻',
+    photos: [],
+  },
+  {
+    name: 'Thư Bùi',
+    stars: 5,
+    text: 'Mình công tác nên chọn ở phòng nằm ở lầu 1, toilet hơi bé so với các phòng còn lại nhưng sạch sẽ vô cùng luôn á, bếp núc đầy đủ xịn cực, máy chiếu nét xịn nhaa',
+    photos: [],
+  },
+  {
+    name: 'Thanh Ngoc Tran',
+    stars: 5,
+    text: 'Home xinh yêu lắm mấy mom ơi, sạch sẽ với dịch vụ oke lắm. Mình thích nhất bé mèo siêu dth ở đây.',
+    photos: [],
+  },
+  {
+    name: 'Tâm Như Nguyễn Hữu',
+    stars: 5,
+    text: 'Phòng xinh, mới và sạch sẽ lắmmm. Mình giới thiệu bạn bè tới ai cũng ưng hehe. Có dịp sẽ quay lại <3',
+    photos: [],
+  },
+];
+
+/** Shown wherever Google may still show the old name (map card, reviews). */
+export const CBT_MERGER_NOTE =
+  'Manor Staycation & Home đã sáp nhập vào Every Inn — Google có thể còn hiển thị tên cũ “Manor” và các đánh giá trước sáp nhập.';
 
 export const REVIEWS_BY_BRANCH: Record<string, BranchReviews> = {
   'prop-01': { branchName: 'Every Inn Nguyễn Công Hoan', source: GOOGLE_REVIEWS_SOURCE, reviews: GOOGLE_REVIEWS },
   'prop-02': {
     branchName: 'Every Inn Cầm Bá Thước',
-    source: { rating: null, count: 0, url: 'https://maps.app.goo.gl/9tfvsXeN24cdWY9v9' },
-    reviews: [],
+    source: { rating: 4.8, count: 35, url: 'https://maps.app.goo.gl/9tfvsXeN24cdWY9v9' },
+    reviews: CBT_REVIEWS,
+    note: CBT_MERGER_NOTE,
   },
 };

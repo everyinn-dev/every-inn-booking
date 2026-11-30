@@ -50,6 +50,7 @@ export default function GoogleReviews({ branchId = 'prop-01', compact = false }:
             <span>Đánh giá từ Google</span>
           </div>
           <h2 id={headingId}>{branchId === 'prop-01' && !compact ? 'Khách đã nói gì về Every Inn' : `Khách nói gì về ${own.branchName}`}</h2>
+          {own.note && <p className="gr-note">{own.note}</p>}
         </div>
 
         <div className="gr-layout">
@@ -85,6 +86,7 @@ export default function GoogleReviews({ branchId = 'prop-01', compact = false }:
             <div className="gr-rail" tabIndex={0} role="region" aria-label={`Các đánh giá của khách về ${shown.branchName} trên Google`}>
               {shown.reviews.map((r) => (
                 <article className="gr-card" key={r.name}>
+                  {r.photos.length > 0 && (
                   <div className={`gr-photos gr-photos--${r.photos.length}`}>
                     {r.photos.map((src, i) => (
                       <img
@@ -98,6 +100,7 @@ export default function GoogleReviews({ branchId = 'prop-01', compact = false }:
                       />
                     ))}
                   </div>
+                  )}
                   <div className="gr-body">
                     <p className="gr-text">“{r.text}”</p>
                     <div className="gr-meta">

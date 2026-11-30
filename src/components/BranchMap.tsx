@@ -54,6 +54,7 @@ export default function BranchMap({ branch, title }: { branch: BranchInfo; title
         <div className="bm-text">
           <p className="bm-name">{branch.name}</p>
           <p className="bm-addr">{branch.address}</p>
+          {branch.mapNote && <p className="bm-note">{branch.mapNote}</p>}
         </div>
         <a className="bm-go" href={branch.mapsUrl} target="_blank" rel="noopener noreferrer" aria-label={`Chỉ đường tới ${branch.name} trên Google Maps`}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
