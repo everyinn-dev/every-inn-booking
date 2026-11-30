@@ -13,8 +13,21 @@ const rooms = [
   { id: "haven-201", roomNumber: "201", name: "Haven 201", roomClass: "haven", floor: 2, areaSqm: 16, maxGuests: 2 },
   { id: "sig-302", roomNumber: "302", name: "Signature 302", roomClass: "signature", floor: 3, areaSqm: 24, maxGuests: 4 },
   { id: "haven-301", roomNumber: "301", name: "Haven 301", roomClass: "haven", floor: 3, areaSqm: 16, maxGuests: 2 },
+  // MP/RP-4: 2nd branch (stripped by gateStorefront / pinned searches while BRANCH2_ENABLED is off)
+  { id: "premier-pre00", propertyId: "prop-02", roomNumber: "S00", name: "Premier S00", roomClass: "premier", floor: 1, areaSqm: 35, maxGuests: 4 },
+  { id: "premier-pre01", propertyId: "prop-02", roomNumber: "S01", name: "Premier S01", roomClass: "premier", floor: 1, areaSqm: 35, maxGuests: 4 },
+  { id: "premier-pre02", propertyId: "prop-02", roomNumber: "S02", name: "Premier S02", roomClass: "premier", floor: 2, areaSqm: 35, maxGuests: 4 },
+  { id: "premier-pre03", propertyId: "prop-02", roomNumber: "S03", name: "Premier S03", roomClass: "premier", floor: 3, areaSqm: 40, maxGuests: 4 },
 ];
-const base: Record<string, Record<string, number>> = { haven: { hourly: 369000, overnight: 569000, dayuse: 669000 }, signature: { hourly: 389000, overnight: 649000, dayuse: 799000 } };
+const roomProp = (r: { propertyId?: string }) => r.propertyId ?? "prop-01";
+const base: Record<string, Record<string, number>> = {
+  haven: { hourly: 369000, overnight: 569000, dayuse: 669000 },
+  signature: { hourly: 389000, overnight: 649000, dayuse: 799000 },
+  premier: { hourly: 409000, overnight: 689000, dayuse: 889000 },
+};
+/** RP-4: per-room list prices (Core room_rates). sig-202 / S03 differ from their class to show per-room pricing. */
+const ROOM_OVERRIDE: Record<string, Partial<Record<string, number>>> = { "sig-202": { overnight: 700000 }, "premier-pre03": { overnight: 749000, dayuse: 949000 } };
+const roomBase = (r: { id: string; roomClass: string }, type: string) => ROOM_OVERRIDE[r.id]?.[type] ?? base[r.roomClass]![type]!;
 const today = () => new Date(Date.now() + 7 * H).toISOString().slice(0, 10);
 const plus = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00+07:00`) + n * 24 * H + 7 * H).toISOString().slice(0, 10);
 
@@ -23,8 +36,20 @@ export const storefrontDoc = () => ({
   property: { name: "Every Inn", address: "69/24L1 Nguyễn Công Hoan", hotline: "0906314109" },
   bank: { bankId: "MB", account: "0906314109999", holderName: "HO KINH DOANH EVERY INN" },
   rooms,
-  rates: { haven: { combo3h: 369000, overnight: 569000, dayroom: 669000, extraHourFee: 60000 }, signature: { combo3h: 389000, overnight: 649000, dayroom: 799000, extraHourFee: 60000 } },
-  extraGuest: { standardGuests: 2, feePerGuest: 150000, roomClasses: ["signature"] },
+  properties: [
+    { id: "prop-01", name: "Every Inn Phan Xích Long", address: "69/24L1 Nguyễn Công Hoan", hotline: "0906314109" },
+    { id: "prop-02", name: "Every Inn Cầm Bá Thước", address: "34 Cầm Bá Thước", hotline: "0906314109" },
+  ],
+  rates: {
+    haven: { combo3h: 369000, overnight: 569000, dayroom: 669000, extraHourFee: 60000 },
+    signature: { combo3h: 389000, overnight: 649000, dayroom: 799000, extraHourFee: 60000 },
+    premier: { combo3h: 409000, overnight: 689000, dayroom: 889000, extraHourFee: 60000 },
+  },
+  roomRates: Object.fromEntries(
+    rooms.map((r) => [r.id, { combo3h: roomBase(r, "hourly"), overnight: roomBase(r, "overnight"), dayroom: roomBase(r, "dayuse"), extraHourFee: 60000 }]),
+  ),
+  roomPricing: { enabled: true },
+  extraGuest: { standardGuests: 2, feePerGuest: 150000, roomClasses: ["signature", "premier"] },
   hourly: { minHours: 3, firstCheckin: "08:00", lastCheckin: "21:00", slots: [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21] },
   overnight: {
     window_start: "21:00",
@@ -39,7 +64,10 @@ export const storefrontDoc = () => ({
   },
   dayuse: { checkin: "15:00", checkout: "12:00" },
   bookingWindow: { today: today(), maxAdvanceDays: 90, maxDate: plus(today(), 90), minLeadMinutes: 30 },
-  publicPromotions: [{ id: "prm-weekday", name: "Ưu đãi ngày thường −10%", discountType: "percentage", discountValue: 10, description: null }],
+  publicPromotions: [
+    { id: "prm-weekday", name: "Ưu đãi ngày thường −10%", discountType: "percentage", discountValue: 10, description: null },
+    { id: "prm-s03", name: "Khai trương S03", discountType: "fixed_amount", discountValue: 100000, description: "Giảm 100k cho Premier S03", applicableRoomClasses: ["premier"], applicableRoomIds: ["premier-pre03"] },
+  ],
 });
 
 const CAPS: Record<string, [number, number]> = { "21-9": [0, 3], "22-10": [1, 2], "23-11": [2, 1], "24-12": [3, 0] };
@@ -61,11 +89,13 @@ function search(b: J) {
     checkoutAt: co,
     bookingWindow: { maxAdvanceDays: 90, maxDate: plus(today(), 90) },
     ...(shift ? { shiftSummary: storefrontDoc().overnight.shifts.map((s) => ({ code: s.code, label: s.label, checkinAt: ci, checkoutAt: co, availableRooms: s.code === "21-9" ? 0 : 5, past: false })) } : {}),
-    rooms: rooms.map((r) => {
+    rooms: rooms
+      .filter((r) => (!b.roomClass || r.roomClass === b.roomClass) && (!b.propertyId || roomProp(r) === b.propertyId))
+      .map((r) => {
       const busy = r.id === "sig-202" || Number(b.numGuests) > r.maxGuests || [...sessions.values()].some((s) => s.roomId === r.id && ["holding", "awaiting_payment", "payment_claimed"].includes(String(s.status)));
       const nights = type === "dayuse" ? Math.max(1, Math.round(hours / 24)) : 1;
-      const p = base[r.roomClass]![type]! * nights + (type === "hourly" ? Math.max(0, hours - 3) * 60000 : 0) + (r.roomClass === "signature" && Number(b.numGuests) > 2 ? (Number(b.numGuests) - 2) * 150000 * nights : 0);
-      const disc = Math.round(base[r.roomClass]![type]! * 0.1);
+      const p = roomBase(r, type) * nights + (type === "hourly" ? Math.max(0, hours - 3) * 60000 : 0) + (r.roomClass !== "haven" && Number(b.numGuests) > 2 ? (Number(b.numGuests) - 2) * 150000 * nights : 0);
+      const disc = r.id === "premier-pre03" ? 100000 : Math.round(roomBase(r, type) * 0.1);
       const caps = shift ? CAPS[shift]! : [0, 0];
       const opt = (t: "early_checkin" | "late_checkout", n: number) =>
         Array.from({ length: n }, (_, i) => ({
@@ -83,7 +113,24 @@ function search(b: J) {
         available: !busy,
         reasons: busy ? [{ code: Number(b.numGuests) > r.maxGuests ? "TOO_MANY_GUESTS" : "JUST_BOOKED", message: "Vừa được đặt" }] : [],
         conflicts: [],
-        price: { ratePlanCode: type, comboLabel: type, durationLabel: "", basePrice: base[r.roomClass]![type]!, holidaySurcharge: 0, extraGuestFee: 0, extraFee: 0, subtotal: p, lines: [], cappingWarning: null, promotion: { id: "prm-weekday", code: null, name: "Ngày thường −10%", discount: disc }, total: p - disc },
+        price: {
+          ratePlanCode: type,
+          comboLabel: type,
+          durationLabel: "",
+          basePrice: roomBase(r, type) * nights,
+          holidaySurcharge: 0,
+          extraGuestFee: p - roomBase(r, type) * nights - (type === "hourly" ? Math.max(0, hours - 3) * 60000 : 0),
+          extraFee: type === "hourly" ? Math.max(0, hours - 3) * 60000 : 0,
+          subtotal: p,
+          lines: [
+            { code: "base", label: type === "hourly" ? "Combo 3 Giờ" : type === "overnight" ? "Qua đêm" : `Theo ngày × ${nights}`, amount: roomBase(r, type) * nights },
+            ...(type === "hourly" && hours > 3 ? [{ code: "extra_hours", label: `${hours - 3} giờ thêm`, amount: (hours - 3) * 60000 }] : []),
+            ...(r.roomClass !== "haven" && Number(b.numGuests) > 2 ? [{ code: "extra_guest", label: `Phụ thu ${Number(b.numGuests) - 2} khách`, amount: (Number(b.numGuests) - 2) * 150000 * nights }] : []),
+          ],
+          cappingWarning: null,
+          promotion: r.id === "premier-pre03" ? { id: "prm-s03", code: null, name: "Khai trương S03", discount: disc } : { id: "prm-weekday", code: null, name: "Ngày thường −10%", discount: disc },
+          total: p - disc,
+        },
         ...(shift ? { overnightAddons: { shift, maxEarlyAllowedByRule: caps[0], maxLateAllowedByRule: caps[1], surchargePerHour: 60000, earlyCheckinOptions: opt("early_checkin", caps[0]!), lateCheckoutOptions: opt("late_checkout", caps[1]!) } } : {}),
       };
     }),

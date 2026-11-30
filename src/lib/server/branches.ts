@@ -31,5 +31,9 @@ export function gateStorefront<T extends Partial<Storefront>>(sf: T, branch2On: 
     ...(sf.properties ? { properties: sf.properties.filter((p) => p.id === FIRST_PROPERTY) } : {}),
     ...(rates ? { rates } : {}),
     ...(sf.extraGuest ? { extraGuest: { ...sf.extraGuest, roomClasses: sf.extraGuest.roomClasses.filter((c) => c !== "premier") } } : {}),
+    // RP-4: per-room prices of 2nd-branch rooms stay hidden too
+    ...(sf.roomRates && sf.rooms
+      ? { roomRates: Object.fromEntries(Object.entries(sf.roomRates).filter(([id]) => !sf.rooms!.some((r) => r.id === id && isBranch2Room(r)) && !id.startsWith("premier-"))) }
+      : {}),
   };
 }

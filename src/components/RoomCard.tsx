@@ -8,10 +8,12 @@ import { AreaIcon, GuestsIcon, FloorIcon } from './Icons';
 
 interface RoomCardProps {
   room: RoomInfo;
+  /** RP-4: this room's cheapest list price from Booking Core (ROOM_PRICING_ENABLED); else the static class price */
+  fromPrice?: number;
 }
 
-export default function RoomCard({ room }: RoomCardProps) {
-  const cheapest = getCheapestPrice(room.priceClass);
+export default function RoomCard({ room, fromPrice }: RoomCardProps) {
+  const cheapest = fromPrice ?? getCheapestPrice(room.priceClass);
   const { isSale, badgeText } = getEffectivePrices(room.priceClass);
 
   const images = room.images.gallery?.length ? room.images.gallery : [room.images.thumbnail];

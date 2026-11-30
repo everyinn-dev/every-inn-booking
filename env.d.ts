@@ -9,6 +9,8 @@ interface __BaseEnv_CloudflareEnv {
 	ASSETS: Fetcher;
 	WEB_BOOKING_ENABLED: "true" | "false";
 	LOYALTY_ENABLED: "true" | "false";
+	BRANCH2_ENABLED: "true" | "false";
+	ROOM_PRICING_ENABLED: "true" | "false";
 	CDP_CORE: Fetcher /* everyinn-cdp-core-dev */ | Fetcher /* everyinn-cdp-core */;
 	BOOKING_CORE: Fetcher /* everyinn-booking-core-dev */ | Fetcher /* everyinn-booking-core */;
 	AGENT_CORE: Service /* entrypoint LandingApi from everyinn-agent-core-dev */ | Service /* entrypoint LandingApi from everyinn-agent-core */;
@@ -25,6 +27,8 @@ declare namespace Cloudflare {
 		ASSETS: Fetcher;
 		WEB_BOOKING_ENABLED: "true";
 		LOYALTY_ENABLED: "true";
+		BRANCH2_ENABLED: "true";
+		ROOM_PRICING_ENABLED: "true";
 		CDP_CORE: Fetcher /* everyinn-cdp-core-dev */;
 		BOOKING_CORE: Fetcher /* everyinn-booking-core-dev */;
 		AGENT_CORE: Service /* entrypoint LandingApi from everyinn-agent-core-dev */;

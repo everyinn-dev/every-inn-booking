@@ -9,7 +9,7 @@ import type { PremierRoom } from '../data/premierRooms';
  * MP-4c: landscape Premier studio card. Tags: 3 neutral facts (area · guests · kitchen) + the studio's own
  * highlight(s) as accent tags, all with the same line icons.
  */
-export default function PremierRoomCard({ room, priority = false }: { room: PremierRoom; priority?: boolean }) {
+export default function PremierRoomCard({ room, priority = false, fromPrice }: { room: PremierRoom; priority?: boolean; fromPrice?: number }) {
   const href = `/premier/${room.slug}`;
   return (
     <article className="pre-card" aria-label={room.name}>
@@ -22,7 +22,7 @@ export default function PremierRoomCard({ room, priority = false }: { room: Prem
           <h4>
             <Link href={href}>{room.name}</Link>
           </h4>
-          <span className="pre-card-price">từ {fmtVND(getCheapestPrice('premier'))}</span>
+          <span className="pre-card-price">từ {fmtVND(fromPrice ?? getCheapestPrice('premier'))}</span>
         </div>
         <ul className="pre-tags" aria-label="Thông tin phòng">
           <li>
