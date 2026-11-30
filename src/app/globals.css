@@ -3358,3 +3358,8 @@ ul {
 .gr-score--new { gap: 8px; }
 .gr-new-text { margin: 0; font-size: var(--fz-sm); line-height: 1.5; color: var(--c-gray-600); }
 @media (min-width: 768px) { .gr-section.is-compact .gr-head h2 { font-size: var(--fz-lg); } }
+
+/* Manor → Every Inn merger notes (map card + reviews) */
+.bm-note { margin: 6px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--c-gray-600); font-style: italic; }
+.gr-note { margin: 6px 0 0; font-size: var(--fz-xs); line-height: 1.5; color: var(--c-gray-600); font-style: italic; max-width: 640px; }
+.gr-card .gr-body:first-child { padding-top: 18px; }

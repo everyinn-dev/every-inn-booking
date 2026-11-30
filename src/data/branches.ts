@@ -17,6 +17,8 @@ export interface BranchInfo {
   mapsUrl: string;
   /** Google Maps "Share → Embed a map" src */
   embedUrl: string;
+  /** small print under the map (e.g. a former name Google may still show) */
+  mapNote?: string;
 }
 
 /** One line every page can reuse (owner 2026-11-30): what Every Inn is and where. */
@@ -45,6 +47,7 @@ export const BRANCH_CBT: BranchInfo = {
   mapsUrl: "https://maps.app.goo.gl/9tfvsXeN24cdWY9v9",
   embedUrl:
     "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3919.1217014514814!2d106.68013279678955!3d10.80198990000001!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x317529e846cbe0d1%3A0xe86325c0ccfb2f90!2zRXZlcnkgSW5uIEPhuqdtIELDoSBUaMaw4bubYyAtIEFwYXJ0bWVudHMgYW5kIEhvdGVscw!5e0!3m2!1svi!2s!4v1796054169319!5m2!1svi!2s",
+  mapNote: "Bản đồ có thể còn hiện tên cũ “Manor Staycation & Home” — Manor đã sáp nhập vào Every Inn, cùng địa chỉ 34 Cầm Bá Thước.",
 };
 
 export const BRANCH_NAME: Record<string, string> = {
