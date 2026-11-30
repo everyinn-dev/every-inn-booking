@@ -118,4 +118,13 @@ describe("promoCoverage", () => {
     const p = promo({ minOrderAmount: 5_000_000, isStackableWithHoliday: false });
     assert.equal(promoCoverage(p, overnight("2026-12-03", "22-10")).state, "all");
   });
+  it("PC-1 exclusionRules: Sunday hourly excluded, Sunday overnight kept; a Friday night of a day-use stay dropped", () => {
+    const p = promo({ exclusionRules: [{ days: [0], bookingTypes: ["hourly"] }, { days: [5], bookingTypes: ["dayuse"] }] });
+    assert.equal(promoCoverage(p, input({ kind: "hourly", date: "2026-12-06", start: "10:00", hours: 3 })).state, "none");
+    assert.equal(promoCoverage(p, input({ kind: "overnight", date: "2026-12-06", shift: "22-10" })).state, "all");
+    const thuToSun = promoCoverage(p, dayuse("2026-12-03", "2026-12-06"));
+    assert.equal(thuToSun.state, "partial");
+    assert.deepEqual(thuToSun.qualifying, ["2026-12-03", "2026-12-05"]);
+    assert.equal(promoCoverage(p, dayuse("2026-12-04", "2026-12-05")).state, "none");
+  });
 });
