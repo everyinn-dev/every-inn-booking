@@ -12,6 +12,7 @@ import {
 } from '../data/pricing';
 import { IgIcon } from './Icons';
 import CheckinDatePicker from './CheckinDatePicker';
+import PriceNotes from './PriceNotes';
 
 const IG_URL = 'https://www.instagram.com/everyinn.home/';
 
@@ -121,6 +122,8 @@ export default function RoomBookingWidget({ priceClass }: RoomBookingWidgetProps
             {specialDeal.emoji} {specialDeal.label} <em>(Qua đêm &amp; Phòng ngày)</em>
           </p>
         )}
+
+        <PriceNotes />
 
         <a
           href={IG_URL}

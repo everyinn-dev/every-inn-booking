@@ -4,6 +4,7 @@ import { PRICE_MANAGER, EXTRA_HOUR_FEE, getEffectivePrices, getDayName, fmtVND, 
 import { IgIcon } from './Icons';
 import CheckinDatePicker from './CheckinDatePicker';
 import PromoShowcase from './PromoShowcase';
+import PriceNotes from './PriceNotes';
 
 const IG_URL = 'https://www.instagram.com/everyinn.home/';
 const VI_DAYS_SHORT = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -157,6 +158,8 @@ export default function Pricing({ showPremier = false }: { showPremier?: boolean
               </p>
             )}
           </div>
+
+          <PriceNotes className="is-dark" />
 
           <div className="pc-cta">
             <a href={IG_URL} target="_blank" rel="noopener noreferrer" className="btn-primary btn-full btn-cta-lg" id="cta-main">

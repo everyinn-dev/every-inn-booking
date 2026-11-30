@@ -9,7 +9,7 @@ import PremierRoomCard from '../../../components/PremierRoomCard';
 import RoomBookingWidget from '../../../components/RoomBookingWidget';
 import RoomPricePanel from '../../../components/RoomPricePanel';
 import { PremierIcon } from '../../../components/PremierIcons';
-import { PremierFeatureList, PremierPerk } from '../../../components/PremierParts';
+import { PremierFeatureList, PremierHighlights, PremierPerk } from '../../../components/PremierParts';
 import { BRANCH_CBT } from '../../../data/branches';
 import { PREMIER_COMMON, PREMIER_LOCATION, PREMIER_ROOMS, getPremierRoom } from '../../../data/premierRooms';
 import { branch2Enabled, roomPricingEnabled, webBookingEnabled } from '../../../lib/server/bff';
@@ -81,6 +81,7 @@ export default async function PremierRoomPage({ params }: { params: Promise<{ sl
                 <PremierIcon name="kitchen" size={15} /> {room.kitchen}
               </li>
             </ul>
+            <PremierHighlights className="pre-hl-detail" />
           </div>
         </section>
 

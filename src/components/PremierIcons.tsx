@@ -25,6 +25,7 @@ export type PremierIconKey =
   | 'plane'
   | 'pin'
   | 'car'
+  | 'parking'
   | 'floor';
 
 const PATHS: Record<PremierIconKey, React.ReactNode> = {
@@ -151,6 +152,12 @@ const PATHS: Record<PremierIconKey, React.ReactNode> = {
       <path d="M3 12h18v4.5H3zM7 16.5V19M17 16.5V19" />
       <circle cx="7.5" cy="14.2" r=".6" />
       <circle cx="16.5" cy="14.2" r=".6" />
+    </>
+  ),
+  parking: (
+    <>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+      <path d="M10 17V7.5h3a2.75 2.75 0 0 1 0 5.5h-3" />
     </>
   ),
   floor: (

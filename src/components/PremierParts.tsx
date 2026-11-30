@@ -1,6 +1,6 @@
 import React from 'react';
 import { PremierIcon } from './PremierIcons';
-import { PREMIER_PERK, type PremierFeature } from '../data/premierRooms';
+import { PREMIER_HIGHLIGHTS, PREMIER_PERK, type PremierFeature } from '../data/premierRooms';
 
 /** MP-4c: the one highlighted perk (day stays: free early check-in or late check-out up to 2 h). */
 export function PremierPerk({ compact = false }: { compact?: boolean }) {
@@ -31,6 +31,23 @@ export function PremierFeatureList({ items, variant = 'grid', withNotes = false 
             <span>{f.label}</span>
             {withNotes && f.note && <small>{f.note}</small>}
           </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** MP-4c: the three Premier highlights (car pick-up, partner car park, own kitchen) as large icon tiles. */
+export function PremierHighlights({ className }: { className?: string }) {
+  return (
+    <ul className={`pre-hl${className ? ` ${className}` : ''}`} aria-label="Điểm nổi bật Premier">
+      {PREMIER_HIGHLIGHTS.map((f) => (
+        <li key={f.label} className="pre-hl-item">
+          <span className="pre-hl-icon">
+            <PremierIcon name={f.icon} size={28} />
+          </span>
+          <span className="pre-hl-label">{f.label}</span>
+          {f.note && <small className="pre-hl-note">{f.note}</small>}
         </li>
       ))}
     </ul>

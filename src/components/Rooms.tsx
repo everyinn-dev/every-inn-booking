@@ -3,7 +3,7 @@ import { ROOM_CLASSES, getRoomsByClass } from '../data/rooms';
 import RoomCard from './RoomCard';
 import { PREMIER } from '../data/branches';
 import { PREMIER_COMMON, PREMIER_ROOMS } from '../data/premierRooms';
-import { PremierFeatureList, PremierPerk } from './PremierParts';
+import { PremierFeatureList, PremierHighlights, PremierPerk } from './PremierParts';
 import PremierRoomCard from './PremierRoomCard';
 
 const CLASS_META: Record<string, { tagline: string; badge: string | null }> = {
@@ -53,6 +53,7 @@ function PremierBlock({ prices }: { prices?: FromPrices }) {
           <p>{PREMIER.tagline}</p>
         </div>
       </div>
+      <PremierHighlights />
       <PremierPerk />
       <div className="pre-grid">
         {PREMIER_ROOMS.map((room, i) => (

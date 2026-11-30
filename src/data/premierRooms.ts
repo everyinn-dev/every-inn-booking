@@ -40,11 +40,15 @@ export interface PremierRoom {
   photos: PremierPhoto[];
 }
 
-const photos = (slug: string, count: number): PremierPhoto[] =>
-  Array.from({ length: count }, (_, i) => {
-    const n = String(i + 1).padStart(2, '0');
+/** Photos NN = 1…count in numeric order; `first` (owner's cover pick) moves to the front — files keep their names. */
+const photos = (slug: string, count: number, first?: number): PremierPhoto[] => {
+  const order = Array.from({ length: count }, (_, i) => i + 1);
+  const ordered = first && first >= 1 && first <= count ? [first, ...order.filter((n) => n !== first)] : order;
+  return ordered.map((num) => {
+    const n = String(num).padStart(2, '0');
     return { sm: `/rooms/premier/${slug}/${n}-720.webp`, lg: `/rooms/premier/${slug}/${n}-1280.webp` };
   });
+};
 
 /** Every Premier studio has these (owner list). The kitchen is a tag on every card, so it is not repeated here. */
 export const PREMIER_COMMON: PremierFeature[] = [
@@ -65,6 +69,13 @@ export const PREMIER_PERK = {
   note: 'Báo Home trước ít nhất 1 đêm · tuỳ phòng trống · không áp dụng combo giờ và qua đêm.',
 };
 
+/** MP-4c: the three things every Premier stay gets — the big tiles under the Premier header and on each studio page. */
+export const PREMIER_HIGHLIGHTS: PremierFeature[] = [
+  { icon: 'car', label: 'Ô tô đón tận cửa' },
+  { icon: 'parking', label: 'Bãi đỗ ô tô liên kết (có phí)', note: 'Bãi gần nhà, bãi tự thu phí' },
+  { icon: 'kitchen', label: 'Bếp riêng mọi phòng' },
+];
+
 export const PREMIER_LOCATION: PremierFeature[] = [
   { icon: 'plane', label: 'Sân bay ~15 phút' },
   { icon: 'pin', label: 'Tân Định < 10 phút' },
@@ -81,7 +92,7 @@ export const PREMIER_ROOMS: PremierRoom[] = [
     area: 35,
     guestsLabel: '2 khách',
     kitchen: 'Bếp riêng',
-    signature: [{ icon: 'window', label: 'Cửa sổ fullsize', note: 'Khung cửa sổ lớn ngập ánh sáng, có ghế ngồi sát cửa' }],
+    signature: [{ icon: 'floor', label: 'Ngay tầng 1', note: 'Ra vào thuận tiện' }, { icon: 'window', label: 'Cửa sổ fullsize', note: 'Khung cửa sổ lớn ngập ánh sáng, có ghế ngồi sát cửa' }],
     shortDesc: 'Studio 35 m² với khung cửa sổ fullsize ngập nắng, bếp riêng và máy chiếu 100".',
     description: [
       'S00 là studio 35 m² ở tầng 1 với khung cửa sổ fullsize đón trọn ánh sáng, giường lớn, bàn ăn tròn và góc bếp riêng đầy đủ.',
@@ -98,7 +109,7 @@ export const PREMIER_ROOMS: PremierRoom[] = [
     area: 35,
     guestsLabel: '2 khách',
     kitchen: 'Bếp riêng',
-    signature: [{ icon: 'balcony', label: 'Ban công', note: 'Ban công riêng để hít thở, phơi đồ' }],
+    signature: [{ icon: 'floor', label: 'Ngay tầng 1', note: 'Ra vào thuận tiện' }, { icon: 'balcony', label: 'Ban công', note: 'Ban công riêng để hít thở, phơi đồ' }],
     shortDesc: 'Studio 35 m² có ban công, tông xanh dịu mắt, bếp riêng và máy chiếu 100".',
     description: [
       'S01 là studio 35 m² ở tầng 1 có ban công riêng, tông tường xanh dịu mắt, sofa trắng sát cửa sổ.',
@@ -121,7 +132,7 @@ export const PREMIER_ROOMS: PremierRoom[] = [
       'S02 là studio 35 m² ở tầng 2 có ban công riêng, không gian trắng sáng với bàn ăn nhỏ, tủ quần áo lớn và bếp riêng.',
       'Máy chiếu 100 inch Full HD, wifi riêng phòng — thoải mái cho kỳ nghỉ ngắn lẫn ở dài ngày.',
     ],
-    photos: photos('s02', 9),
+    photos: photos('s02', 9, 2),
   },
   {
     id: 'premier-pre03',
@@ -142,7 +153,7 @@ export const PREMIER_ROOMS: PremierRoom[] = [
       'S03 là phòng rộng nhất (40 m²) ở tầng 3, thiết kế dạng 1 phòng ngủ tách bếp với phòng khách nhỏ và sân vườn full kính có máy lạnh, ngập cây xanh và ánh sáng tự nhiên.',
       'Từ sân vườn nhìn ra view landmark thành phố — lựa chọn đặc biệt cho kỳ nghỉ dài hoặc dịp kỷ niệm.',
     ],
-    photos: photos('s03', 9),
+    photos: photos('s03', 9, 7),
   },
 ];
 
