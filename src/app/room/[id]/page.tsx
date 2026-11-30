@@ -7,11 +7,13 @@ import Footer from '../../../components/Footer';
 import RoomCarousel from '../../../components/RoomCarousel';
 import RoomReelPlayer from '../../../components/RoomReelPlayer';
 import RoomBookingWidget from '../../../components/RoomBookingWidget';
+import RoomPricePanel from '../../../components/RoomPricePanel';
 import RoomCard from '../../../components/RoomCard';
 import { AreaIcon, GuestsIcon, FloorIcon, BedIcon, CheckIcon } from '../../../components/Icons';
 import { ROOMS, getRoomById, getRoomsByClass } from '../../../data/rooms';
 import { getEffectivePrices, getCheapestPrice, PRICE_MANAGER, fmtVND } from '../../../data/pricing';
-import { webBookingEnabled } from '../../../lib/server/bff';
+import { roomPricingEnabled, webBookingEnabled } from '../../../lib/server/bff';
+import { findRoomPrice, loadRoomPricing, panelPropsFor } from '../../../lib/server/roomPricing';
 
 export const dynamic = "force-dynamic";
 
@@ -84,7 +86,11 @@ export default async function RoomDetailPage({
   const relatedRooms = getRoomsByClass(room.class).filter((r) => r.id !== room.id);
   const pricing = getEffectivePrices(room.priceClass);
   const carouselImages = room.images.gallery?.length ? room.images.gallery : [room.images.hero];
-  const bookingOn = await webBookingEnabled();
+  const [bookingOn, roomPricingOn] = await Promise.all([webBookingEnabled(), roomPricingEnabled()]);
+  // RP-4: this room's own price from Booking Core (null → the static widget below, exactly as before)
+  const pricingCtx = roomPricingOn ? await loadRoomPricing() : null;
+  const panel = panelPropsFor(pricingCtx, room, room.name, bookingOn);
+  const roomFrom = (r: { id: string; roomNumber: string }) => findRoomPrice(pricingCtx, r)?.from ?? undefined;
 
   const roomSchema = {
     '@context': 'https://schema.org',
@@ -117,7 +123,7 @@ export default async function RoomDetailPage({
     offers: {
       '@type': 'Offer',
       priceCurrency: 'VND',
-      price: pricing.prices.overnight,
+      price: panel?.rates.overnight ?? pricing.prices.overnight,
       availability: 'https://schema.org/InStock',
       url: `https://everyinn.vn/room/${room.id}`,
     },
@@ -159,9 +165,9 @@ export default async function RoomDetailPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
       />
 
-      <Header showSelfBooking={bookingOn} />
+      <Header showSelfBooking={bookingOn} pricesLink={!roomPricingOn} />
 
-      <main id="room-detail-main">
+      <main id="room-detail-main" className={panel ? 'rp-page' : undefined}>
         {/* Breadcrumb */}
         <nav className="breadcrumb" aria-label="Đường dẫn trang">
           <div className="container">
@@ -229,7 +235,7 @@ export default async function RoomDetailPage({
               <RoomReelPlayer room={room} />
             </div>
 
-            <RoomBookingWidget priceClass={room.priceClass} />
+            {panel ? <RoomPricePanel {...panel} /> : <RoomBookingWidget priceClass={room.priceClass} />}
           </div>
         </section>
 
@@ -243,7 +249,7 @@ export default async function RoomDetailPage({
                 style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}
               >
                 {relatedRooms.map((relRoom) => (
-                  <RoomCard key={relRoom.id} room={relRoom} />
+                  <RoomCard key={relRoom.id} room={relRoom} fromPrice={roomFrom(relRoom)} />
                 ))}
               </div>
             </div>

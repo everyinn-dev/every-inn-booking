@@ -3,7 +3,8 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { LOGO_URL } from '@/data/rooms';
 
-export default function Header({ showSelfBooking = false }: { showSelfBooking?: boolean }) {
+/** RP-4: pricesLink=false when room pages carry the prices (ROOM_PRICING_ENABLED) — the home price table is gone. */
+export default function Header({ showSelfBooking = false, pricesLink = true }: { showSelfBooking?: boolean; pricesLink?: boolean }) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isNavOpen, setIsNavOpen] = useState(false);
 
@@ -53,7 +54,7 @@ export default function Header({ showSelfBooking = false }: { showSelfBooking?: 
           {showSelfBooking && <Link href="/dat-phong" onClick={closeNav}>Đặt phòng</Link>}
           <Link href="/#rooms" onClick={closeNav}>Hạng phòng</Link>
           <Link href="/#location" onClick={closeNav}>Vị trí</Link>
-          <Link href="/#pricing" onClick={closeNav}>Bảng giá</Link>
+          {pricesLink && <Link href="/#pricing" onClick={closeNav}>Bảng giá</Link>}
           {showSelfBooking && <Link href="/checkin" onClick={closeNav}>🔑 Tra cứu check-in</Link>}
           <a
             href="https://www.instagram.com/everyinn.home/"

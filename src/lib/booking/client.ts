@@ -2,6 +2,7 @@
 /** Browser-side helpers for the guest booking flow (LSB-4). */
 import { ROOMS } from "@/data/rooms";
 import { errorText } from "@/shared/booking-kit/format";
+import { PREMIER_ROOMS } from "@/data/premierRooms";
 
 export interface ApiResult<T> {
   ok: boolean;
@@ -25,7 +26,11 @@ export async function api<T>(method: string, url: string, body?: unknown): Promi
 /** Landing photos / room facts by room number (Core room ids are haven-101…, landing ids signature-102…). */
 export function roomMedia(roomNumber: string) {
   const r = ROOMS.find((x) => x.roomNumber === roomNumber);
-  return r ? { image: r.images.thumbnail, gallery: r.images.gallery, bed: r.bedType, area: r.area, slug: r.id, shortDesc: r.shortDesc } : { image: "", gallery: [], bed: "", area: null, slug: null, shortDesc: "" };
+  if (r) return { image: r.images.thumbnail, gallery: r.images.gallery, bed: r.bedType, area: r.area, slug: r.id, shortDesc: r.shortDesc };
+  // MP-4c: Premier studios (S00–S03) — only ever returned by Core / the BFF while BRANCH2_ENABLED is on
+  const p = PREMIER_ROOMS.find((x) => x.roomNumber === roomNumber);
+  if (p) return { image: p.photos[0]?.sm ?? "", gallery: p.photos.map((x) => x.lg), bed: "", area: p.area, slug: null, shortDesc: p.shortDesc };
+  return { image: "", gallery: [], bed: "", area: null, slug: null, shortDesc: "" };
 }
 
 export const newNonce = () => (crypto.randomUUID?.() ?? `${Date.now()}${Math.random()}`).replace(/[^A-Za-z0-9]/g, "").slice(0, 24);

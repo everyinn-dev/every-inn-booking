@@ -7,26 +7,38 @@ import GoogleReviews from '../components/GoogleReviews';
 import Location from '../components/Location';
 import Footer from '../components/Footer';
 import HomeBooking from '../components/booking/HomeBooking';
-import { loyaltyEnabled, webBookingEnabled } from '../lib/server/bff';
+import { branch2Enabled, loyaltyEnabled, roomPricingEnabled, webBookingEnabled } from '../lib/server/bff';
+import { findRoomPrice, loadRoomPricing } from '../lib/server/roomPricing';
+import { ROOMS } from '../data/rooms';
+import { PREMIER_ROOMS } from '../data/premierRooms';
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [bookingOn, loyaltyOn] = await Promise.all([webBookingEnabled(), loyaltyEnabled()]);
+  const [bookingOn, loyaltyOn, branch2On, roomPricingOn] = await Promise.all([webBookingEnabled(), loyaltyEnabled(), branch2Enabled(), roomPricingEnabled()]);
+  // RP-4: room cards show each room's own "Từ …" from Booking Core; the price table below is not rendered
+  const pricingCtx = roomPricingOn ? await loadRoomPricing() : null;
+  const fromPrices: Record<string, number> = {};
+  for (const r of [...ROOMS, ...(branch2On ? PREMIER_ROOMS : [])]) {
+    const from = findRoomPrice(pricingCtx, r)?.from;
+    if (from) fromPrices[r.id] = from;
+  }
   return (
     <>
-      <Header showSelfBooking={bookingOn} />
-      <Hero />
+      <Header showSelfBooking={bookingOn} pricesLink={!roomPricingOn} />
+      <Hero pricesLink={!roomPricingOn} />
       {/* LSB-4: omitted completely when WEB_BOOKING_ENABLED=false so prod guests see no self-booking UI */}
       {bookingOn && <HomeBooking />}
-      <Rooms />
+      {/* MP-4: Premier / Cầm Bá Thước only when BRANCH2_ENABLED=true (prod false until go-live) */}
+      <Rooms showPremier={branch2On} prices={roomPricingOn ? fromPrices : undefined} />
       {/* Loyalty lookup (hạng thành viên & tem): shown only when LOYALTY_ENABLED=true (dev).
           Omitted completely when false (prod) — set LOYALTY_ENABLED="true" in wrangler.jsonc to bring it back. */}
       {loyaltyOn && <LoyaltyLookup comingSoon={false} />}
       <GoogleReviews />
       <Location />
-      <Pricing />
-      <Footer showSelfBooking={bookingOn} />
+      {/* RP-4: with ROOM_PRICING_ENABLED each room page shows its own price; the table stays for prod (flag off) */}
+      {!roomPricingOn && <Pricing showPremier={branch2On} />}
+      <Footer showSelfBooking={bookingOn} showBranch2={branch2On} />
     </>
   );
 }

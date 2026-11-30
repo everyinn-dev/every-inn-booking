@@ -4,6 +4,7 @@ import { PRICE_MANAGER, EXTRA_HOUR_FEE, getEffectivePrices, getDayName, fmtVND, 
 import { IgIcon } from './Icons';
 import CheckinDatePicker from './CheckinDatePicker';
 import PromoShowcase from './PromoShowcase';
+import PriceNotes from './PriceNotes';
 
 const IG_URL = 'https://www.instagram.com/everyinn.home/';
 const VI_DAYS_SHORT = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -69,14 +70,14 @@ function buildStatusBadge(date: Date) {
   );
 }
 
-function PriceRow({ classKey, className, date }: { classKey: 'haven' | 'signature', className: string, date: Date }) {
+function PriceRow({ classKey, className, date }: { classKey: 'haven' | 'signature' | 'premier', className: string, date: Date }) {
   const result = getEffectivePrices(classKey, date);
 
   return (
     <tr>
       <th className="pc-row-label">
         <strong>{className}</strong>
-        <span>({classKey === 'haven' ? '101/201/301' : '102/202/302'})</span>
+        <span>({classKey === 'haven' ? '101/201/301' : classKey === 'signature' ? '102/202/302' : 'S00–S03 · Cầm Bá Thước'})</span>
       </th>
       {PRICE_TYPES.map(({ key }) => {
         const p = result.prices[key];
@@ -95,7 +96,8 @@ function PriceRow({ classKey, className, date }: { classKey: 'haven' | 'signatur
   );
 }
 
-export default function Pricing() {
+/** `showPremier` = BRANCH2_ENABLED (server flag, MP-4): the Premier row is not rendered at all when off. */
+export default function Pricing({ showPremier = false }: { showPremier?: boolean }) {
   const [date, setDate] = useState<Date>(() => new Date());
   const { specialDeal } = PRICE_MANAGER;
 
@@ -140,6 +142,7 @@ export default function Pricing() {
               <tbody id="pc-tbody">
                 <PriceRow classKey="haven" className="Haven" date={date} />
                 <PriceRow classKey="signature" className="Signature" date={date} />
+                {showPremier && <PriceRow classKey="premier" className="Premier" date={date} />}
               </tbody>
             </table>
           </div>
@@ -155,6 +158,8 @@ export default function Pricing() {
               </p>
             )}
           </div>
+
+          <PriceNotes className="is-dark" />
 
           <div className="pc-cta">
             <a href={IG_URL} target="_blank" rel="noopener noreferrer" className="btn-primary btn-full btn-cta-lg" id="cta-main">

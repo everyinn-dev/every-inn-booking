@@ -46,6 +46,11 @@ export default function SearchBar(props: {
   );
   const summary = new Map((props.shiftSummary ?? []).map((s) => [s.code, s]));
   const maxGuests = 4;
+  // MP-4: classes that take a 3rd–4th guest, from the (BFF-gated) storefront — "Signature" until the 2nd branch is on
+  const bigRooms =
+    (props.storefront?.extraGuest.roomClasses ?? ["signature"])
+      .map((cls) => ({ haven: "Haven", signature: "Signature", premier: "Premier" })[cls] ?? cls)
+      .join(" / ") || "Signature";
 
   return (
     <form
@@ -163,7 +168,7 @@ export default function SearchBar(props: {
             −
           </button>
           <output>
-            {c.guests} khách{c.guests > 2 ? " · chỉ phòng Signature" : ""}
+            {c.guests} khách{c.guests > 2 ? ` · chỉ phòng ${bigRooms}` : ""}
           </output>
           <button type="button" aria-label="Thêm 1 khách" disabled={c.guests >= maxGuests} onClick={() => set({ guests: c.guests + 1 })}>
             +

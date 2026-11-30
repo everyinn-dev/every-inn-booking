@@ -7,6 +7,9 @@
 import { vnd } from "@/shared/booking-kit/format";
 import type { AddonOption, SearchRoom } from "@/shared/booking-kit/types";
 import { roomMedia } from "@/lib/booking/client";
+import { BRANCH_NAME } from "@/data/branches";
+
+const CLASS_NAME: Record<string, string> = { haven: "Haven", signature: "Signature", premier: "Premier" };
 
 export interface Addons {
   early: number;
@@ -55,7 +58,11 @@ export default function RoomResultCard(props: { room: SearchRoom; selected: bool
     <article className={`bk-room${props.fresh ? " bk-fresh" : ""}`} data-selected={selected} data-busy={busy} aria-label={r.room.name}>
       <div className="bk-room-media">
         {m.image ? <img src={m.image} alt={`Phòng ${r.room.name}`} loading="lazy" /> : null}
-        <span className="bk-badge">{r.room.roomClass === "signature" ? "Signature" : "Haven"}</span>
+        <span className="bk-badge">
+          {CLASS_NAME[r.room.roomClass] ?? r.room.roomClass}
+          {/* MP-4: only prop-02 rooms carry a branch tag; Core returns them only when BRANCH2_ENABLED is on */}
+          {r.room.propertyId && r.room.propertyId !== "prop-01" ? ` · ${BRANCH_NAME[r.room.propertyId] ?? ""}` : ""}
+        </span>
         {promo && !busy ? <span className="bk-badge bk-badge-gold">{promo.name}</span> : null}
         {busy ? <span className="bk-busy-tag">{r.reasons[0]?.code === "TOO_MANY_GUESTS" ? `Tối đa ${r.room.maxGuests} khách` : "Vừa được đặt"}</span> : null}
       </div>
@@ -63,7 +70,7 @@ export default function RoomResultCard(props: { room: SearchRoom; selected: bool
         <div>
           <div className="bk-room-name">Phòng {r.room.roomNumber}</div>
           <div className="bk-room-meta">
-            {[m.area ? `${m.area} m²` : null, m.bed || null, `tối đa ${r.room.maxGuests} khách`, `tầng ${r.room.floor}`].filter(Boolean).join(" · ")}
+            {[m.area ? `${m.area} m²` : r.room.areaSqm ? `${r.room.areaSqm} m²` : null, m.bed || null, `tối đa ${r.room.maxGuests} khách`, `tầng ${r.room.floor}`].filter(Boolean).join(" · ")}
           </div>
         </div>
         {r.price && !busy ? (

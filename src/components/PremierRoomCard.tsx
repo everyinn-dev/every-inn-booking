@@ -1,0 +1,47 @@
+import React from 'react';
+import Link from 'next/link';
+import PremierGallery from './PremierGallery';
+import { PremierIcon } from './PremierIcons';
+import { getCheapestPrice, fmtVND } from '../data/pricing';
+import type { PremierRoom } from '../data/premierRooms';
+
+/**
+ * MP-4c: landscape Premier studio card. Tags: 3 neutral facts (area · guests · kitchen) + the studio's own
+ * highlight(s) as accent tags, all with the same line icons.
+ */
+export default function PremierRoomCard({ room, priority = false, fromPrice }: { room: PremierRoom; priority?: boolean; fromPrice?: number }) {
+  const href = `/premier/${room.slug}`;
+  return (
+    <article className="pre-card" aria-label={room.name}>
+      <div className="pre-card-media">
+        <PremierGallery photos={room.photos} alt={room.name} variant="card" href={href} priority={priority} />
+        <span className="pre-card-tag">Tầng {room.floor}</span>
+      </div>
+      <div className="pre-card-body">
+        <div className="pre-card-title">
+          <h4>
+            <Link href={href}>{room.name}</Link>
+          </h4>
+          <span className="pre-card-price">từ {fmtVND(fromPrice ?? getCheapestPrice('premier'))}</span>
+        </div>
+        <ul className="pre-tags" aria-label="Thông tin phòng">
+          <li>
+            <PremierIcon name="area" size={14} /> {room.area} m²
+          </li>
+          <li>
+            <PremierIcon name="guests" size={14} /> {room.guestsLabel}
+          </li>
+          <li>
+            <PremierIcon name="kitchen" size={14} /> {room.kitchen}
+          </li>
+          {room.signature.map((f) => (
+            <li key={f.label} className="is-accent">
+              <PremierIcon name={f.icon} size={14} /> {f.label}
+            </li>
+          ))}
+        </ul>
+        <p className="pre-card-desc">{room.shortDesc}</p>
+      </div>
+    </article>
+  );
+}

@@ -12,6 +12,10 @@ export interface BffEnv {
   AGENT_CORE?: Fetcher;
   WEB_BOOKING_ENABLED?: string;
   LOYALTY_ENABLED?: string;
+  /** MP-4: second branch (Every Inn Cầm Bá Thước, Premier). Prod "false" until the owner approves go-live. */
+  BRANCH2_ENABLED?: string;
+  /** RP-4: per-room prices from Booking Core on the room pages; the bottom price table is gone. Prod "false". */
+  ROOM_PRICING_ENABLED?: string;
   SEARCH_RL?: RateLimit;
   HOLD_RL?: RateLimit;
   PAID_RL?: RateLimit;
@@ -48,6 +52,26 @@ export async function webBookingEnabled(): Promise<boolean> {
 export async function loyaltyEnabled(): Promise<boolean> {
   const env = await bffEnv();
   const flag = env.LOYALTY_ENABLED ?? (typeof process !== "undefined" ? process.env?.LOYALTY_ENABLED : undefined);
+  return flag === "true";
+}
+
+/**
+ * MP-4: everything about the second branch (Premier class, Cầm Bá Thước address, branch filter) renders only when
+ * BRANCH2_ENABLED="true". Fails closed (unset / "false" / anything else = off), like webBookingEnabled().
+ */
+export async function branch2Enabled(): Promise<boolean> {
+  const env = await bffEnv();
+  const flag = env.BRANCH2_ENABLED ?? (typeof process !== "undefined" ? process.env?.BRANCH2_ENABLED : undefined);
+  return flag === "true";
+}
+
+/**
+ * RP-4: room pages show THAT room's price from Booking Core (Airbnb-style panel, live price per date) and the home
+ * page no longer renders the price table. Independent of WEB_BOOKING_ENABLED. Fails closed like the others.
+ */
+export async function roomPricingEnabled(): Promise<boolean> {
+  const env = await bffEnv();
+  const flag = env.ROOM_PRICING_ENABLED ?? (typeof process !== "undefined" ? process.env?.ROOM_PRICING_ENABLED : undefined);
   return flag === "true";
 }
 
@@ -92,6 +116,26 @@ function sameOrigin(req: Request): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * RP-4: same as guard() but behind another feature flag (the room price panel works while self-booking is off).
+ */
+export async function guardFeature(
+  req: Request,
+  enabled: () => Promise<boolean>,
+  limiter: "SEARCH_RL",
+): Promise<{ env: BffEnv; requestId: string }> {
+  const requestId = crypto.randomUUID();
+  const env = await bffEnv();
+  if (!(await enabled())) throw new BffError(503, "FEATURE_DISABLED", "Tính năng này chưa mở.");
+  if (req.method !== "GET" && !sameOrigin(req)) throw new BffError(403, "FORBIDDEN", "Yêu cầu không hợp lệ.");
+  const rl = env[limiter];
+  if (rl) {
+    const { success } = await rl.limit({ key: clientIp(req) });
+    if (!success) throw new BffError(429, "RATE_LIMIT_EXCEEDED", "Bạn thao tác hơi nhanh, chờ một chút rồi thử lại nhé.", { retryAfterSeconds: 60 });
+  }
+  return { env, requestId };
 }
 
 /** Flag + same-origin + rate limit. Returns the env and a request id. */

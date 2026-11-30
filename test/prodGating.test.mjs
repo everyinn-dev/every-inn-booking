@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, it } from "node:test";
-import { loyaltyEnabled, setBffTestEnv, webBookingEnabled } from "../src/lib/server/bff.ts";
+import { branch2Enabled, loyaltyEnabled, setBffTestEnv, webBookingEnabled } from "../src/lib/server/bff.ts";
+import { gateStorefront, isBranch2Room, searchPropertyId } from "../src/lib/server/branches.ts";
 
 const resolve = (rel) => fileURLToPath(new URL(rel, import.meta.url));
 
@@ -79,13 +80,13 @@ describe("production gating invariants", () => {
     const home = readFileSync(resolve("../src/app/page.tsx"), "utf8");
     assert.match(home, /export const dynamic = ["']force-dynamic["']/);
     assert.match(home, /bookingOn && <HomeBooking \/>/);
-    assert.match(home, /<Header showSelfBooking=\{bookingOn\} \/>/);
-    assert.match(home, /<Footer showSelfBooking=\{bookingOn\} \/>/);
+    assert.match(home, /<Header showSelfBooking=\{bookingOn\}[^>]*\/>/);
+    assert.match(home, /<Footer showSelfBooking=\{bookingOn\} showBranch2=\{branch2On\} \/>/);
     assert.match(home, /loyaltyOn && <LoyaltyLookup comingSoon=\{false\} \/>/);
 
     const room = readFileSync(resolve("../src/app/room/[id]/page.tsx"), "utf8");
     assert.match(room, /export const dynamic = ["']force-dynamic["']/);
-    assert.match(room, /<Header showSelfBooking=\{bookingOn\} \/>/);
+    assert.match(room, /<Header showSelfBooking=\{bookingOn\}[^>]*\/>/);
     assert.match(room, /<Footer showSelfBooking=\{bookingOn\} \/>/);
 
     const header = readFileSync(resolve("../src/components/Header.tsx"), "utf8");
@@ -96,5 +97,91 @@ describe("production gating invariants", () => {
     const footer = readFileSync(resolve("../src/components/Footer.tsx"), "utf8");
     assert.match(footer, /showSelfBooking = false/);
     assert.match(footer, /\{showSelfBooking && <Link href="\/checkin"/);
+  });
+
+  // ── MP-4: second branch (Every Inn Cầm Bá Thước / Premier) ─────────────────────────────────────────────────
+  it("wrangler.jsonc keeps BRANCH2_ENABLED off in production and on in env.dev", () => {
+    const cfg = JSON.parse(stripJsonc(readFileSync(resolve("../wrangler.jsonc"), "utf8")));
+    assert.equal(cfg.vars?.BRANCH2_ENABLED, "false");
+    assert.equal(cfg.env?.dev?.vars?.BRANCH2_ENABLED, "true");
+  });
+
+  it("branch2Enabled() fails closed", async () => {
+    for (const val of [undefined, "false", "0", "", "TRUE", "yes"]) {
+      setBffTestEnv({ BRANCH2_ENABLED: val });
+      assert.equal(await branch2Enabled(), false, `expected branch2Enabled()=false for ${String(val)}`);
+    }
+    setBffTestEnv({ BRANCH2_ENABLED: "true" });
+    assert.equal(await branch2Enabled(), true);
+  });
+
+  it("home passes the flag to every Premier / Cầm Bá Thước surface and nothing renders it unconditionally", () => {
+    const home = readFileSync(resolve("../src/app/page.tsx"), "utf8");
+    assert.match(home, /branch2Enabled\(\)/);
+    assert.match(home, /<Rooms showPremier=\{branch2On\}[^>]*\/>/);
+    assert.match(home, /<Pricing showPremier=\{branch2On\} \/>/);
+    const rooms = readFileSync(resolve("../src/components/Rooms.tsx"), "utf8");
+    assert.match(rooms, /showPremier = false/);
+    assert.match(rooms, /\{showPremier && <PremierBlock[^>]*\/>\}/);
+    const pricing = readFileSync(resolve("../src/components/Pricing.tsx"), "utf8");
+    assert.match(pricing, /showPremier = false/);
+    assert.match(pricing, /\{showPremier && <PriceRow classKey="premier"/);
+    const footer = readFileSync(resolve("../src/components/Footer.tsx"), "utf8");
+    assert.match(footer, /showBranch2 = false/);
+    assert.match(footer, /\{showBranch2 && <address/);
+    // static marketing data must not leak Premier into the always-rendered room list / sitemap / room pages
+    const roomsData = readFileSync(resolve("../src/data/rooms.ts"), "utf8");
+    assert.doesNotMatch(roomsData, /premier|Premier|Cầm Bá Thước/);
+    for (const rel of ["../src/app/sitemap.ts", "../src/app/layout.tsx", "../src/components/HotelSchema.tsx", "../src/components/Header.tsx", "../src/components/Hero.tsx"]) {
+      assert.doesNotMatch(readFileSync(resolve(rel), "utf8"), /premier|Premier|Cầm Bá Thước|branches/, rel);
+    }
+  });
+
+  it("BFF: flag off pins searches to prop-01, strips prop-02 from the storefront and refuses Premier holds", () => {
+    assert.equal(searchPropertyId(false, "prop-02"), "prop-01");
+    assert.equal(searchPropertyId(false, undefined), "prop-01");
+    assert.equal(searchPropertyId(true, undefined), undefined);
+    assert.equal(searchPropertyId(true, "prop-02"), "prop-02");
+    assert.equal(searchPropertyId(true, "DROP TABLE"), undefined);
+
+    assert.equal(isBranch2Room({ id: "premier-pre00" }), true);
+    assert.equal(isBranch2Room({ id: "haven-101" }), false);
+    assert.equal(isBranch2Room({ id: "x", propertyId: "prop-02" }), true);
+
+    const sf = {
+      properties: [{ id: "prop-01", name: "A", address: "a" }, { id: "prop-02", name: "B", address: "b" }],
+      rooms: [{ id: "sig-102", propertyId: "prop-01", roomClass: "signature" }, { id: "premier-pre00", propertyId: "prop-02", roomClass: "premier" }],
+      rates: { haven: { combo3h: 1 }, signature: { combo3h: 2 }, premier: { combo3h: 3 } },
+      extraGuest: { standardGuests: 2, feePerGuest: 150000, roomClasses: ["signature", "premier"] },
+    };
+    const off = gateStorefront(sf, false);
+    assert.deepEqual(off.rooms.map((r) => r.id), ["sig-102"]);
+    assert.deepEqual(off.properties.map((p) => p.id), ["prop-01"]);
+    assert.equal("premier" in off.rates, false);
+    assert.deepEqual(off.extraGuest.roomClasses, ["signature"]);
+    assert.equal("premier" in sf.rates, true, "input not mutated");
+    assert.equal(gateStorefront(sf, true), sf);
+
+    const sessions = readFileSync(resolve("../src/app/api/guest/sessions/route.ts"), "utf8");
+    assert.match(sessions, /isBranch2Room\(\{ id: roomId \}\) && !\(await branch2Enabled\(\)\)/);
+    const avail = readFileSync(resolve("../src/app/api/guest/availability/route.ts"), "utf8");
+    assert.match(avail, /searchPropertyId\(branch2On, body\.propertyId\)/);
+    const sfRoute = readFileSync(resolve("../src/app/api/guest/storefront/route.ts"), "utf8");
+    assert.match(sfRoute, /gateStorefront\(r\.data!, await branch2Enabled\(\)\)/);
+  });
+
+  it("MP-4b: Premier room pages 404 while BRANCH2_ENABLED is off; photos are Cloudflare static assets with a long cache", () => {
+    const page = readFileSync(resolve("../src/app/premier/[slug]/page.tsx"), "utf8");
+    assert.match(page, /export const dynamic = ["']force-dynamic["']/);
+    assert.match(page, /if \(!branch2On\) notFound\(\);/);
+    assert.doesNotMatch(page, /generateStaticParams/);
+    // the flag check comes before anything about the room is read
+    assert.ok(page.indexOf("if (!branch2On) notFound();") < page.indexOf("getPremierRoom(slug);\n  if (!room)"));
+    const headers = readFileSync(resolve("../public/_headers"), "utf8");
+    assert.match(headers, /\/rooms\/\*\n  Cache-Control: public, max-age=2592000/);
+    for (const slug of ["s00", "s01", "s02", "s03"]) {
+      assert.ok(existsSync(resolve(`../public/rooms/premier/${slug}/01-720.webp`)), slug);
+      assert.ok(existsSync(resolve(`../public/rooms/premier/${slug}/01-1280.webp`)), slug);
+    }
   });
 });
