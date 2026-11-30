@@ -1,7 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { LOGO_URL } from '@/data/rooms';
-import { BRANCH_CBT } from '@/data/branches';
+import { BRANCH_CBT, BRANCH_PXL } from '@/data/branches';
 import { HOTLINE, HOTLINE_TEL, IG_URL, MESSENGER_URL, ZALO_URL } from '@/data/contact';
 import { IgIcon, MessengerIcon, ZaloIcon } from './Icons';
 
@@ -22,7 +22,7 @@ export default function Footer({ showSelfBooking = false, showBranch2 = false }:
         </Link>
         <p className="footer-tagline">Hotels · Homes · Everything In</p>
         <address className="footer-address">
-          69/24L1 Nguyễn Công Hoan, Phường Cầu Kiệu (Quận Phú Nhuận cũ), Thành phố Hồ Chí Minh.
+          {BRANCH_PXL.name}: {BRANCH_PXL.address}
         </address>
         {showBranch2 && <address className="footer-address">{BRANCH_CBT.name}: {BRANCH_CBT.address}</address>}
         <a className="footer-call" href={HOTLINE_TEL} aria-label={`Gọi Every Inn ${HOTLINE}`}>

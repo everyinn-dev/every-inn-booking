@@ -109,7 +109,7 @@ export default function Pricing({ showPremier = false }: { showPremier?: boolean
           <p>Chọn ngày để xem giá áp dụng — tự động cập nhật ưu đãi theo ngày.</p>
         </div>
 
-        <PromoShowcase />
+        <PromoShowcase showPremier={showPremier} />
 
         <div id="price-calculator" aria-live="polite">
           <div className="pc-top">

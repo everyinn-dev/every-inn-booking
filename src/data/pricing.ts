@@ -46,12 +46,12 @@ export const PRICE_MANAGER = {
     percentByClass: {
       haven: 15,     // Giảm 15% hạng Haven
       signature: 15, // Giảm 15% hạng Signature
-      premier: 0,    // Premier: không áp dụng ưu đãi landing (ưu đãi Premier tạo trên hệ thống)
+      premier: 15,   // Premier: cùng điều kiện với Haven / Signature (owner 2026-11-30)
     } as Record<RoomClassKey, number>,
     badgeTextByClass: {
       haven: '-15%',
       signature: '-15%',
-      premier: '',
+      premier: '-15%',
     } as Record<RoomClassKey, string>,
     // Các ngày Lễ không áp dụng giảm giá (định dạng YYYY-MM-DD)
     holidays: [

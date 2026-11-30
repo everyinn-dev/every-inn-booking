@@ -140,13 +140,14 @@ test('roundToThousand: >= 500 rounds up, < 500 rounds down', () => {
   assert.equal(roundToThousand(551_499), 551_000);
 });
 
-test('MP-4 Premier: list prices 409k / 689k / 889k, never discounted by the landing promo (owner creates its own offer)', () => {
+test('MP-4 Premier: list prices 409k / 689k / 889k; the landing promo applies to Premier too (owner 2026-11-30)', () => {
   assert.deepEqual(BASE_PRICES.premier, { combo3h: 409_000, overnight: 689_000, dayroom: 889_000 });
   const wednesday = new Date('2026-11-18T12:00:00+07:00');
   const premier = getEffectivePrices('premier', wednesday);
-  assert.equal(premier.isSale, false);
-  assert.deepEqual(premier.prices, BASE_PRICES.premier);
-  assert.equal(premier.badgeText, '');
+  assert.equal(premier.isSale, true);
+  assert.equal(premier.badgeText, '-15%');
+  assert.deepEqual(premier.original, BASE_PRICES.premier);
+  assert.equal(premier.prices.overnight, 586_000);
 });
 
 test('MP-4c Premier studios S00–S03 (35/35/35/40 m², landing shows 2 khách) point at existing landscape WebP files', async () => {
