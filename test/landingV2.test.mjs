@@ -52,10 +52,16 @@ test('room pages show the map and the reviews of their own branch, before the fo
   assert.match(src('src/components/Location.tsx'), /showBranch2 \? \[BRANCH_PXL, BRANCH_CBT\] : \[BRANCH_PXL\]/);
 });
 
-test('reviews per branch: Cầm Bá Thước has its own entry (empty until curated)', () => {
+test('reviews per branch: Cầm Bá Thước shows its own Google reviews (4,8★ / 35) with the Manor merger note', () => {
   assert.ok(REVIEWS_BY_BRANCH['prop-01'].reviews.length > 0);
-  assert.equal(REVIEWS_BY_BRANCH['prop-02'].branchName, 'Every Inn Cầm Bá Thước');
-  assert.equal(REVIEWS_BY_BRANCH['prop-02'].source.url, BRANCH_CBT.mapsUrl);
+  const cbt = REVIEWS_BY_BRANCH['prop-02'];
+  assert.equal(cbt.branchName, 'Every Inn Cầm Bá Thước');
+  assert.equal(cbt.source.url, BRANCH_CBT.mapsUrl);
+  assert.deepEqual([cbt.source.rating, cbt.source.count], [4.8, 35]);
+  assert.ok(cbt.reviews.length >= 6 && cbt.reviews.every((r) => r.stars === 5 && r.text.length > 0));
+  assert.match(cbt.note, /Manor.*sáp nhập vào Every Inn/);
+  assert.match(BRANCH_CBT.mapNote, /Manor.*sáp nhập vào Every Inn/);
+  assert.match(src('src/components/GoogleReviews.tsx'), /r\.photos\.length > 0 &&/);
 });
 
 test('Premier intro: 3 tiles with the owner wording, inside the intro card', () => {
