@@ -100,9 +100,9 @@ describe("production gating invariants", () => {
   });
 
   // ── MP-4: second branch (Every Inn Cầm Bá Thước / Premier) ─────────────────────────────────────────────────
-  it("wrangler.jsonc keeps BRANCH2_ENABLED off in production and on in env.dev", () => {
+  it("wrangler.jsonc: BRANCH2_ENABLED on in production (MP-6 go-live 2026-11-30) and in env.dev", () => {
     const cfg = JSON.parse(stripJsonc(readFileSync(resolve("../wrangler.jsonc"), "utf8")));
-    assert.equal(cfg.vars?.BRANCH2_ENABLED, "false");
+    assert.equal(cfg.vars?.BRANCH2_ENABLED, "true");
     assert.equal(cfg.env?.dev?.vars?.BRANCH2_ENABLED, "true");
   });
 
