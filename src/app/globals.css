@@ -2963,6 +2963,69 @@ ul {
 .pre-feat-text small { font-size: var(--fz-xs); color: var(--c-gray-600); }
 .pre-address { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; }
 
+/* ── MP-4c: the three Premier highlights (big icon tiles: home block + studio pages) ─────────── */
+.pre-hl { list-style: none; margin: 0 0 var(--sp-sm); padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pre-hl-item {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; min-width: 0;
+  padding: 14px 6px 12px; border-radius: var(--radius);
+  background: linear-gradient(160deg, #fff, rgba(196, 161, 115, 0.12));
+  border: 1px solid rgba(196, 161, 115, 0.4);
+}
+.pre-hl-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--c-accent); color: var(--c-white); box-shadow: 0 4px 12px rgba(138, 106, 63, 0.25); }
+.pre-hl-label { font-size: var(--fz-sm); font-weight: 700; line-height: 1.3; color: var(--c-black); overflow-wrap: anywhere; }
+.pre-hl-note { font-size: 11px; line-height: 1.35; color: var(--c-gray-600); }
+.pre-hl-detail { margin: 16px 0 0; }
+@media (max-width: 359px) {
+  .pre-hl { grid-template-columns: 1fr; }
+  .pre-hl-item { flex-direction: row; text-align: left; padding: 10px 12px; }
+  .pre-hl-icon { width: 40px; height: 40px; flex: 0 0 auto; }
+}
+@media (min-width: 640px) {
+  .pre-hl { gap: 12px; }
+  .pre-hl-item { padding: 20px 14px 16px; gap: 8px; }
+  .pre-hl-icon { width: 60px; height: 60px; border-radius: 16px; }
+  .pre-hl-icon svg { width: 32px; height: 32px; }
+  .pre-hl-label { font-size: var(--fz-base); }
+  .pre-hl-note { font-size: var(--fz-xs); }
+}
+@media (min-width: 1024px) {
+  .pre-hl-detail { max-width: 760px; }
+}
+
+/* ── RP-7: price notes (corporate / long-stay rates, company invoices) ───────────────────────── */
+.price-notes {
+  margin: 0 0 var(--sp-sm); padding: 10px 12px; border-radius: 10px;
+  background: rgba(196, 161, 115, 0.14); border-left: 3px solid var(--c-accent);
+  font-size: var(--fz-sm); line-height: 1.45; color: #4a3a22; text-align: left;
+}
+.price-notes p { margin: 0; }
+.price-notes-ask { font-style: italic; }
+.price-notes-invoice { margin-top: 4px !important; }
+.price-notes-invoice strong { font-weight: 700; color: var(--c-black); }
+.price-notes.is-dark { background: rgba(196, 161, 115, 0.16); color: #e9dcc8; max-width: 560px; margin: 0 auto var(--sp-md); }
+.price-notes.is-dark .price-notes-invoice strong { color: var(--c-white); }
+.rp-book .price-notes { margin: 0; }
+
+/* ── RP-7: footer call pill + messaging icons ─────────────────────────────────────────────────── */
+.footer-call {
+  display: inline-flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 12px 28px; border-radius: 999px; min-height: 56px; justify-content: center;
+  background: linear-gradient(90deg, #b08a58, var(--c-accent)); color: var(--c-white);
+  box-shadow: 0 6px 18px rgba(196, 161, 115, 0.35); text-decoration: none;
+  transition: filter var(--duration) var(--ease), transform var(--duration) var(--ease);
+}
+.footer-call:hover { filter: brightness(1.05); transform: translateY(-1px); }
+.footer-call:focus-visible { outline: 2px solid var(--c-white); outline-offset: 3px; }
+.footer-call strong { font-size: 20px; font-weight: 700; letter-spacing: 0.02em; }
+.footer-call small { font-size: var(--fz-xs); opacity: 0.9; }
+.footer-social { display: flex; gap: 12px; justify-content: center; }
+.footer-social a {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2); color: var(--c-white); transition: background var(--duration) var(--ease);
+}
+.footer-social a:hover { background: rgba(255, 255, 255, 0.12); }
+.footer-social a:focus-visible { outline: 2px solid var(--c-white); outline-offset: 2px; }
+
 /* ================================================================
    RP-4 ROOM PRICE PANEL (ROOM_PRICING_ENABLED) — Airbnb-style:
    phones/tablets = fixed bottom bar + bottom sheet; desktop ≥1024 = sticky card in the right column.
@@ -2979,7 +3042,6 @@ ul {
 .rp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .rp-price { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .rp-price strong { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
-.rp-struck { color: var(--c-gray-400); font-size: var(--fz-base); }
 .rp-unit { color: var(--c-gray-600); font-size: var(--fz-sm); }
 .rp-hint { font-size: var(--fz-xs); color: var(--c-gray-600); background: var(--c-gray-100); padding: 2px 8px; border-radius: 999px; }
 
@@ -3020,25 +3082,72 @@ ul {
 .rp-cta:disabled { background: var(--c-gray-200); color: var(--c-gray-600); cursor: not-allowed; }
 .rp-cta svg { width: 18px; height: 18px; }
 
-.rp-result { min-height: 20px; }
 .rp-muted { font-size: var(--fz-xs); color: var(--c-gray-600); margin: 0; text-align: center; }
-.rp-error { font-size: var(--fz-sm); color: #b42318; margin: 0; }
-.rp-skeleton { height: 72px; border-radius: 10px; background: linear-gradient(90deg, #eee 25%, #f6f6f6 50%, #eee 75%); background-size: 200% 100%; animation: rp-shimmer 1.2s infinite; }
-@keyframes rp-shimmer { to { background-position: -200% 0; } }
-.rp-status { font-size: var(--fz-sm); font-weight: 600; margin: 0 0 8px; }
-.rp-status.is-free { color: #067647; }
-.rp-status.is-full { color: #b42318; }
-.rp-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: var(--fz-sm); }
-.rp-lines li { display: flex; justify-content: space-between; gap: 12px; }
-.rp-lines li span:first-child { color: var(--c-gray-600); }
-.rp-line-promo span { color: #067647 !important; }
-.rp-line-total { border-top: 1px solid var(--c-gray-200); padding-top: 10px; font-weight: 700; font-size: var(--fz-base); }
-.rp-line-total span:first-child { color: var(--c-black) !important; }
 
-.rp-sub { font-size: var(--fz-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 6px; }
-.rp-promos { background: #fbf6ee; border: 1px solid #ecdcc2; border-radius: 12px; padding: 12px; }
-.rp-promos ul { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--fz-sm); }
-.rp-promos .rp-muted { text-align: left; }
+/* quote (list prices of the chosen stay) */
+.rp-quote { min-height: 20px; }
+.rp-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: var(--fz-sm); }
+.rp-lines li { display: flex; flex-direction: column; gap: 2px; }
+.rp-line-main { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.rp-line-main span:first-child { color: #3a3a3a; }
+.rp-line-main span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rp-line-sub { font-size: var(--fz-xs); color: var(--c-gray-600); }
+.rp-line-time { font-size: var(--fz-xs); color: #7a5a30; background: rgba(196, 161, 115, 0.12); border-radius: 6px; padding: 4px 8px; margin-top: 2px; line-height: 1.4; }
+.rp-line-total { border-top: 1px solid var(--c-gray-200); padding-top: 10px; font-weight: 700; font-size: var(--fz-base); }
+.rp-line-total .rp-line-main span:first-child { color: var(--c-black); }
+
+/* promotion stamps (display only — the Home confirms the exact price) */
+.rp-stamps { display: flex; flex-direction: column; gap: 10px; }
+.rp-stamp-wrap { display: flex; flex-direction: column; gap: 6px; }
+.rp-stamp {
+  position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+  border-radius: 14px; color: var(--c-white); overflow: hidden;
+  background: linear-gradient(120deg, #e0543c 0%, #f08a3c 55%, #f6b54a 100%);
+  box-shadow: 0 6px 18px rgba(224, 84, 60, 0.28);
+}
+.rp-stamp::before, .rp-stamp::after {
+  content: ''; position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%; background: var(--c-white); transform: translateY(-50%);
+}
+.rp-stamp::before { left: -7px; }
+.rp-stamp::after { right: -7px; }
+.rp-stamp-off {
+  flex: 0 0 auto; display: grid; place-items: center; min-width: 72px; padding: 6px 8px; border-radius: 10px;
+  border: 2px dashed rgba(255, 255, 255, 0.75); font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line-height: 1; white-space: nowrap;
+  transform: rotate(-4deg);
+}
+.rp-stamp-text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.rp-stamp-kicker { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.9; }
+.rp-stamp-name { font-size: var(--fz-sm); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.rp-stamp-more {
+  margin-top: 4px; border: 0; border-radius: 999px; padding: 4px 10px; min-height: 28px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.95); color: #b5371f; font: inherit; font-size: var(--fz-xs); font-weight: 700;
+}
+.rp-stamp-more:hover { background: var(--c-white); }
+.rp-stamp-more:focus-visible { outline: 2px solid var(--c-white); outline-offset: 2px; }
+.rp-stamp-cov { margin: 0; font-size: var(--fz-xs); line-height: 1.45; font-weight: 600; }
+.rp-stamp-cov.is-all { color: #067647; }
+.rp-stamp-cov.is-partial { color: #b54708; }
+
+/* book by message */
+.rp-book { display: flex; flex-direction: column; gap: 10px; }
+.rp-book-title { margin: 0; font-size: var(--fz-base); font-weight: 700; }
+.rp-msg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rp-msg-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 60px; min-width: 0;
+  border-radius: 12px; color: var(--c-white); text-decoration: none; font-size: var(--fz-xs); font-weight: 600;
+  transition: filter var(--duration) var(--ease), transform var(--duration) var(--ease);
+}
+.rp-msg-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+.rp-msg-btn:focus-visible { outline: 2px solid var(--c-black); outline-offset: 2px; }
+.rp-msg-btn svg { width: 22px; height: 22px; }
+.rp-msg-btn.is-ig { background: linear-gradient(45deg, #f09433, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888); }
+.rp-msg-btn.is-zalo { background: #0068ff; }
+.rp-msg-btn.is-messenger { background: linear-gradient(45deg, #0099ff, #a033ff 60%, #ff5280); }
+.rp-soon {
+  align-self: center; display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; border-radius: 999px;
+  background: var(--c-gray-100); color: var(--c-gray-600); font-size: var(--fz-xs); cursor: default; user-select: none;
+}
+
 .rp-notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--fz-xs); color: var(--c-gray-600); }
 
 /* phones / tablets: bottom bar */
@@ -3050,11 +3159,15 @@ ul {
 }
 .rp-bar-info { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; border: 0; background: none; padding: 0; text-align: left; font: inherit; cursor: pointer; color: inherit; }
 .rp-bar-price { display: flex; align-items: baseline; gap: 6px; }
+.rp-bar-badge {
+  position: absolute; top: -9px; right: 8px; font-size: 11px; font-weight: 700; line-height: 1; color: var(--c-white);
+  background: linear-gradient(120deg, #e0543c, #f08a3c); border-radius: 999px; padding: 4px 8px; white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(224, 84, 60, 0.35);
+}
 .rp-bar-price strong { font-size: 17px; }
-.rp-bar-price s { color: var(--c-gray-400); font-size: var(--fz-xs); }
 .rp-bar-price small { color: var(--c-gray-600); font-size: var(--fz-xs); }
 .rp-bar-when { font-size: var(--fz-xs); text-decoration: underline; color: var(--c-black); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.rp-bar-cta { width: auto; min-width: 128px; padding: 0 18px; flex-shrink: 0; }
+.rp-bar-cta { position: relative; width: auto; min-width: 0; padding: 0 14px; flex-shrink: 0; font-size: 15px; white-space: nowrap; }
 .rp-page { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 
 /* bottom sheet (tablet: centred dialog) */
@@ -3071,7 +3184,38 @@ ul {
 .rp-sheet-close:hover { background: var(--c-gray-100); }
 @keyframes rp-up { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes rp-fade { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .rp-sheet, .rp-sheet-wrap { animation: none; } }
+
+/* RP-7: promotion terms — bottom sheet on phones, centred dialog from 640 px; stacks above the price sheet */
+.pd-wrap { position: fixed; inset: 0; z-index: 400; background: rgba(0, 0, 0, 0.5); display: flex; align-items: flex-end; justify-content: center; animation: rp-fade 0.2s ease; }
+.pd-dialog {
+  width: 100%; max-height: 85vh; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--c-white); border-radius: 18px 18px 0 0; padding: 0 18px calc(18px + env(safe-area-inset-bottom));
+  animation: rp-up 0.28s var(--ease);
+}
+.pd-head { position: sticky; top: 0; background: var(--c-white); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 22px 44px 12px 0; border-bottom: 1px solid var(--c-gray-100); }
+.pd-grip { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); width: 40px; height: 4px; border-radius: 2px; background: var(--c-gray-200); }
+.pd-off { display: inline-block; padding: 3px 10px; border-radius: 8px; background: linear-gradient(120deg, #e0543c, #f08a3c); color: var(--c-white); font-weight: 800; font-size: var(--fz-base); }
+.pd-head h2 { margin: 0; font-size: var(--fz-md); font-weight: 700; line-height: 1.3; }
+.pd-close { position: absolute; right: -6px; top: 14px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; font-size: 16px; cursor: pointer; }
+.pd-close:hover { background: var(--c-gray-100); }
+.pd-body { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; font-size: var(--fz-sm); line-height: 1.5; }
+.pd-body p { margin: 0; }
+.pd-discount { font-weight: 700; font-size: var(--fz-base); }
+.pd-discount span { font-weight: 500; color: var(--c-gray-600); font-size: var(--fz-sm); }
+.pd-desc { color: #3a3a3a; }
+.pd-terms { margin: 0; display: flex; flex-direction: column; border: 1px solid var(--c-gray-200); border-radius: 12px; overflow: hidden; }
+.pd-terms div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 12px; }
+.pd-terms div + div { border-top: 1px solid var(--c-gray-100); }
+.pd-terms dt { color: var(--c-gray-600); flex: 0 0 auto; }
+.pd-terms dd { margin: 0; text-align: right; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.pd-flag { color: #b54708; font-weight: 600; }
+.pd-foot { font-size: var(--fz-xs); color: var(--c-gray-600); font-style: italic; }
+@media (min-width: 640px) {
+  .pd-wrap { align-items: center; padding: 24px; }
+  .pd-dialog { max-width: 460px; border-radius: 18px; }
+  .pd-grip { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .rp-sheet, .rp-sheet-wrap, .pd-wrap, .pd-dialog { animation: none; } }
 
 @media (min-width: 640px) {
   .rp-sheet-wrap { align-items: center; padding: 24px; }
@@ -3080,7 +3224,12 @@ ul {
 }
 
 @media (min-width: 1024px) {
-  .rp-aside { display: block; position: sticky; top: calc(var(--header-h) + var(--sp-sm)); align-self: flex-start; width: 370px; }
+  .rp-aside {
+    display: block; position: sticky; top: calc(var(--header-h) + var(--sp-sm)); align-self: flex-start; width: 386px;
+    /* the box is taller than short laptop screens: it scrolls on its own instead of hiding its messaging buttons */
+    max-height: calc(100vh - var(--header-h) - 2 * var(--sp-sm)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+    padding: 2px 8px 16px; margin: -2px -8px 0;
+  }
   .rp-bar, .rp-sheet-wrap { display: none; }
   .rp-page { padding-bottom: 0; }
 }

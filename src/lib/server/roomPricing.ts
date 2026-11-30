@@ -33,6 +33,8 @@ export interface RoomPricingContext {
   overnight: Storefront["overnight"];
   dayuse: Storefront["dayuse"];
   bookingWindow: Storefront["bookingWindow"];
+  /** RP-6/7: Core discounts only the nights a promotion covers (storefront.promoNightly; absent = false) */
+  promoNightly: boolean;
 }
 
 /** Landing room → Core room id: Premier pages already use the Core id; Haven/Signature match by room number. */
@@ -74,7 +76,7 @@ export function buildRoomPricing(raw: Storefront, branch2On: boolean): RoomPrici
       from: values.length ? Math.min(...values) : null,
     };
   }
-  return { rooms, hourly: sf.hourly, overnight: sf.overnight, dayuse: sf.dayuse, bookingWindow: sf.bookingWindow };
+  return { rooms, hourly: sf.hourly, overnight: sf.overnight, dayuse: sf.dayuse, bookingWindow: sf.bookingWindow, promoNightly: sf.promoNightly?.enabled === true };
 }
 
 /** The Core prices of a landing room (Premier: same id; Haven/Signature: same room number). */
@@ -90,13 +92,16 @@ export function panelPropsFor(ctx: RoomPricingContext | null, landing: { id: str
   return {
     coreRoomId: info.coreRoomId,
     roomLabel,
+    roomClass: info.roomClass,
     maxGuests: info.maxGuests,
     rates: info.rates,
     extraHourFee: info.extraHourFee,
     extraGuest: info.extraGuest,
     promos: info.promos,
-    shifts: ctx.overnight.shifts.map((s) => ({ code: s.code, label: s.label })),
+    shifts: ctx.overnight.shifts.map((s) => ({ code: s.code, start: s.start, end: s.end, label: s.label })),
+    dayuse: { checkin: ctx.dayuse.checkin, checkout: ctx.dayuse.checkout },
     hourly: { firstCheckin: ctx.hourly.firstCheckin, lastCheckin: ctx.hourly.lastCheckin, minLead: ctx.bookingWindow.minLeadMinutes },
+    promoNightly: ctx.promoNightly,
     bookingWindow: { today: ctx.bookingWindow.today, maxDate: ctx.bookingWindow.maxDate },
     bookingOn,
   };

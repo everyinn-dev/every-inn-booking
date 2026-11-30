@@ -2,6 +2,8 @@ import React from 'react';
 import Link from 'next/link';
 import { LOGO_URL } from '@/data/rooms';
 import { BRANCH_CBT } from '@/data/branches';
+import { HOTLINE, HOTLINE_TEL, IG_URL, MESSENGER_URL, ZALO_URL } from '@/data/contact';
+import { IgIcon, MessengerIcon, ZaloIcon } from './Icons';
 
 /** `showBranch2` = BRANCH2_ENABLED (MP-4): the 2nd address renders only when on. */
 export default function Footer({ showSelfBooking = false, showBranch2 = false }: { showSelfBooking?: boolean; showBranch2?: boolean }) {
@@ -23,6 +25,23 @@ export default function Footer({ showSelfBooking = false, showBranch2 = false }:
           69/24L1 Nguyễn Công Hoan, Phường Cầu Kiệu (Quận Phú Nhuận cũ), Thành phố Hồ Chí Minh.
         </address>
         {showBranch2 && <address className="footer-address">{BRANCH_CBT.name}: {BRANCH_CBT.address}</address>}
+        <a className="footer-call" href={HOTLINE_TEL} aria-label={`Gọi Every Inn ${HOTLINE}`}>
+          <strong>
+            <span aria-hidden="true">📞</span> {HOTLINE}
+          </strong>
+          <small>Bấm để gọi</small>
+        </a>
+        <div className="footer-social" role="group" aria-label="Nhắn tin cho Every Inn">
+          <a href={ZALO_URL} target="_blank" rel="noopener noreferrer" aria-label="Zalo Every Inn">
+            <ZaloIcon size={22} />
+          </a>
+          <a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer" aria-label="Messenger Every Inn">
+            <MessengerIcon size={22} />
+          </a>
+          <a href={IG_URL} target="_blank" rel="noopener noreferrer" aria-label="Instagram @everyinn.home">
+            <IgIcon />
+          </a>
+        </div>
         <div className="footer-links">
           <a
             href="https://www.instagram.com/everyinn.home/"
@@ -41,7 +60,6 @@ export default function Footer({ showSelfBooking = false, showBranch2 = false }:
             Google Maps
           </a>
           {showSelfBooking && <Link href="/checkin">🔑 Tra cứu mã phòng & hướng dẫn check-in</Link>}
-          <a href="tel:+840906314109">0906.314.109</a>
           <a href="mailto:hi.everyinn@gmail.com">hi.everyinn@gmail.com</a>
         </div>
         <p className="footer-copy">© 2026 Every Inn. All rights reserved.</p>

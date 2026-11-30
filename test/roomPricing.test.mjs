@@ -72,9 +72,9 @@ describe("POST /api/guest/room-price", () => {
     assert.match(res.headers.get("cache-control"), /no-store/);
     const { data } = await res.json();
     assert.equal(data.roomId, "sig-202");
-    assert.equal(data.price.basePrice, 700000); // the room's own list price (mock: sig-202 differs from Signature)
-    assert.equal(data.price.total, 700000 - 70000);
-    assert.equal(data.price.promotion.name, "Ngày thường −10%");
+    assert.equal(data.price.basePrice, 629000); // the room's own list price (owner list: Signature 629k a night)
+    assert.equal(data.price.total, 629000 - 62900);
+    assert.equal(data.price.promotion.name, "Ưu đãi cuối năm −10%");
     assert.equal(typeof data.available, "boolean");
     assert.equal(data.rooms, undefined); // no other room leaks
   });
@@ -89,7 +89,7 @@ describe("POST /api/guest/room-price", () => {
     const ok = await post({ roomId: "premier-pre03", kind: "dayuse", date: nextNight(), out, guests: 2 });
     assert.equal(ok.status, 200);
     const { data } = await ok.json();
-    assert.equal(data.price.basePrice, 949000);
+    assert.equal(data.price.basePrice, 889000); // S03: 409k / 659k / 889k
     assert.equal(data.price.promotion.name, "Khai trương S03");
   });
 
@@ -102,19 +102,28 @@ describe("POST /api/guest/room-price", () => {
 describe("storefront → room prices", () => {
   it("each room gets its own list prices, cheapest 'from', class surcharges and its promotions", () => {
     const ctx = buildRoomPricing(storefrontDoc(), true);
-    assert.deepEqual(ctx.rooms["sig-202"].rates, { combo3h: 389000, overnight: 700000, dayroom: 799000 });
-    assert.equal(ctx.rooms["sig-102"].rates.overnight, 649000);
+    assert.deepEqual(ctx.rooms["sig-202"].rates, { combo3h: 389000, overnight: 629000, dayroom: 799000 });
+    assert.equal(ctx.rooms["sig-102"].rates.overnight, 629000);
     assert.equal(ctx.rooms["sig-202"].from, 389000);
+    // per-room prices: Premier S00/S01 differ from S02/S03 (owner list)
+    assert.deepEqual(ctx.rooms["premier-pre00"].rates, { combo3h: 429000, overnight: 689000, dayroom: 979000 });
+    assert.deepEqual(ctx.rooms["premier-pre03"].rates, { combo3h: 409000, overnight: 659000, dayroom: 889000 });
+    assert.equal(ctx.rooms["haven-301"].rates.dayroom, 669000);
     assert.equal(ctx.rooms["haven-101"].extraGuest, null);
     assert.deepEqual(ctx.rooms["sig-102"].extraGuest, { standardGuests: 2, feePerGuest: 150000 });
-    assert.deepEqual(ctx.rooms["premier-pre03"].promos.map((p) => p.id), ["prm-weekday", "prm-s03"]);
-    assert.deepEqual(ctx.rooms["premier-pre00"].promos.map((p) => p.id), ["prm-weekday"]);
+    assert.deepEqual(ctx.rooms["premier-pre03"].promos.map((p) => p.id), ["prm-weekday", "prm-midweek", "prm-s03"]);
+    assert.deepEqual(ctx.rooms["premier-pre00"].promos.map((p) => p.id), ["prm-weekday", "prm-midweek"]);
     // landing ids (signature-102) map by room number; Premier pages use the Core id
     assert.equal(findRoomPrice(ctx, { id: "signature-202", roomNumber: "202" }).coreRoomId, "sig-202");
     assert.equal(findRoomPrice(ctx, { id: "premier-pre01", roomNumber: "S01" }).coreRoomId, "premier-pre01");
     const props = panelPropsFor(ctx, { id: "signature-202", roomNumber: "202" }, "Signature 202", false);
     assert.equal(props.coreRoomId, "sig-202");
     assert.equal(props.shifts.length, 4);
+    assert.deepEqual(props.shifts[3], { code: "24-12", start: "00:00", end: "12:00", label: "24h – 12h" });
+    assert.deepEqual(props.dayuse, { checkin: "15:00", checkout: "12:00" });
+    assert.equal(props.promoNightly, true);
+    assert.equal(props.roomClass, "signature");
+    assert.equal(buildRoomPricing({ ...storefrontDoc(), promoNightly: undefined }, true).promoNightly, false);
     assert.equal(panelPropsFor(null, { id: "signature-202", roomNumber: "202" }, "x", false), null);
   });
 
@@ -134,5 +143,40 @@ describe("storefront → room prices", () => {
     ];
     assert.deepEqual(promosForRoom(promos, { id: "sig-302", roomClass: "signature" }, "2026-12-01").map((p) => p.id), ["a", "c"]);
     assert.deepEqual(promosForRoom(promos, { id: "haven-101", roomClass: "haven" }, "2026-12-01").map((p) => p.id), ["a", "b"]);
+  });
+});
+
+describe("RP-7 room price box (display only, book by message)", () => {
+  const panel = readFileSync(resolve("../src/components/RoomPricePanel.tsx"), "utf8");
+
+  it("no live price call: the list price quote is computed from the server props", () => {
+    assert.doesNotMatch(panel, /\/api\/guest\/room-price/);
+    assert.doesNotMatch(panel, /fetch\(/);
+    assert.match(panel, /toStay\(criteria, shifts, \{\}, dayuse\)/);
+    assert.match(panel, /Tổng giá niêm yết/);
+    // promotions are stamps (Core's rules mirrored), never subtracted from the list price
+    assert.match(panel, /promoCoverage\(/);
+    assert.doesNotMatch(panel, /total\s*-\s*/);
+  });
+
+  it("CTA = Instagram / Zalo / Messenger in a new tab, the shared contacts and the price notes", () => {
+    for (const name of ["IG_URL", "ZALO_URL", "MESSENGER_URL"]) assert.match(panel, new RegExp(`href=\\{${name}\\} target="_blank" rel="noopener noreferrer"`), name);
+    assert.match(panel, /import \{ IG_URL, MESSENGER_URL, ZALO_URL \} from '@\/data\/contact'/);
+    assert.match(panel, /<PriceNotes \/>/);
+    assert.match(panel, /Đặt ngay trên web — sắp ra mắt/);
+    for (const rel of ["../src/components/RoomBookingWidget.tsx", "../src/components/Pricing.tsx"]) {
+      assert.match(readFileSync(resolve(rel), "utf8"), /<PriceNotes/, rel);
+    }
+    const contact = readFileSync(resolve("../src/data/contact.ts"), "utf8");
+    assert.doesNotMatch(contact, /premier|Premier|branches/);
+    assert.match(contact, /HOTLINE_TEL = 'tel:\+84906314109'/);
+  });
+
+  it("footer: call pill with the right tel: link, Zalo / Messenger / Instagram icons", () => {
+    const footer = readFileSync(resolve("../src/components/Footer.tsx"), "utf8");
+    assert.match(footer, /href=\{HOTLINE_TEL\}/);
+    assert.match(footer, /Bấm để gọi/);
+    assert.doesNotMatch(footer, /tel:\+840/);
+    for (const name of ["ZALO_URL", "MESSENGER_URL", "IG_URL"]) assert.match(footer, new RegExp(`href=\\{${name}\\}`), name);
   });
 });

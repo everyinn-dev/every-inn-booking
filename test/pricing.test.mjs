@@ -160,6 +160,18 @@ test('MP-4c Premier studios S00–S03 (35/35/35/40 m², landing shows 2 khách) 
     ['S03', 40, 3, 9],
   ]);
   assert.ok(PREMIER_ROOMS.every((r) => r.guestsLabel === '2 khách' && r.signature.length > 0));
+  // owner's cover picks (files keep their names): S02 opens on photo 02, S03 on photo 07; the rest stay in order
+  const byNo = Object.fromEntries(PREMIER_ROOMS.map((r) => [r.roomNumber, r]));
+  assert.equal(byNo.S02.photos[0].sm, '/rooms/premier/s02/02-720.webp');
+  assert.equal(byNo.S02.photos[0].lg, '/rooms/premier/s02/02-1280.webp');
+  assert.equal(byNo.S02.photos[1].sm, '/rooms/premier/s02/01-720.webp');
+  assert.equal(byNo.S03.photos[0].sm, '/rooms/premier/s03/07-720.webp');
+  assert.deepEqual(byNo.S03.photos.map((p) => p.sm.slice(-11, -9)), ['07', '01', '02', '03', '04', '05', '06', '08', '09']);
+  assert.equal(byNo.S00.photos[0].sm, '/rooms/premier/s00/01-720.webp');
+  // ground-floor studios lead with it
+  assert.equal(byNo.S00.signature[0].label, 'Ngay tầng 1');
+  assert.equal(byNo.S01.signature[0].label, 'Ngay tầng 1');
+  assert.notEqual(byNo.S02.signature[0].label, 'Ngay tầng 1');
   for (const r of PREMIER_ROOMS) {
     for (const p of r.photos) {
       for (const src of [p.sm, p.lg]) assert.ok(existsSync(fileURLToPath(new URL(`../public${src}`, import.meta.url))), src);
