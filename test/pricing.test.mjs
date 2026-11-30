@@ -149,16 +149,17 @@ test('MP-4 Premier: list prices 409k / 689k / 889k, never discounted by the land
   assert.equal(premier.badgeText, '');
 });
 
-test('MP-4b Premier photo data points at existing landscape WebP files', async () => {
+test('MP-4c Premier studios S00–S03 (35/35/35/40 m², landing shows 2 khách) point at existing landscape WebP files', async () => {
   const { existsSync } = await import('node:fs');
   const { fileURLToPath } = await import('node:url');
   const { PREMIER_ROOMS } = await import('../src/data/premierRooms.ts');
   assert.deepEqual(PREMIER_ROOMS.map((r) => [r.roomNumber, r.area, r.floor, r.photos.length]), [
-    ['PRE00', 38, 1, 4],
-    ['PRE01', 38, 1, 6],
-    ['PRE02', 40, 2, 9],
-    ['PRE03', 45, 3, 9],
+    ['S00', 35, 1, 11],
+    ['S01', 35, 1, 6],
+    ['S02', 35, 2, 9],
+    ['S03', 40, 3, 9],
   ]);
+  assert.ok(PREMIER_ROOMS.every((r) => r.guestsLabel === '2 khách' && r.signature.length > 0));
   for (const r of PREMIER_ROOMS) {
     for (const p of r.photos) {
       for (const src of [p.sm, p.lg]) assert.ok(existsSync(fileURLToPath(new URL(`../public${src}`, import.meta.url))), src);

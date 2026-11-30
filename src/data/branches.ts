@@ -30,22 +30,13 @@ export const BRANCH_NAME: Record<string, string> = {
   [BRANCH_CBT.id]: "Cầm Bá Thước",
 };
 
-/** Premier rooms (all at Cầm Bá Thước). Photos come later; the landing shows a text card until then. */
+/**
+ * Premier (all at Cầm Bá Thước). Rooms, features, perk and photos: data/premierRooms.ts.
+ * Owner copy 2026-11-30 (MP-4c).
+ */
 export const PREMIER = {
   name: "Premier",
   branch: BRANCH_CBT,
-  tagline: "Căn hộ rộng 38–45 m² có bếp riêng, ô tô đưa đón tận cửa nhà.",
-  rooms: [
-    { number: "PRE00", floor: 1, area: 38, note: "Bếp trong phòng" },
-    { number: "PRE01", floor: 1, area: 38, note: "Bếp trong phòng" },
-    { number: "PRE02", floor: 2, area: 40, note: "Bếp trong phòng" },
-    { number: "PRE03", floor: 3, area: 45, note: "Tách bếp, sân vườn full kính" },
-  ],
-  highlights: [
-    "Rộng 38–45 m², tối đa 4 khách (từ khách thứ 3 phụ thu 150.000đ)",
-    "Bếp riêng trong phòng — PRE03 tách bếp, có sân vườn full kính",
-    "Ô tô đưa đón, đỗ tận cửa nhà",
-    "Có bãi đỗ ô tô liên kết gần nhà (bãi thu phí, Home không thu)",
-    "Đặc quyền đặt theo ngày: check-in sớm hoặc check-out muộn tối đa 2 giờ miễn phí (báo trước ít nhất 1 đêm, tuỳ phòng trống)",
-  ],
+  tagline:
+    "Studio rộng 35–40 m² có bếp riêng, ô tô đưa đón tận cửa nhà. Every Inn Cầm Bá Thước — 34 Cầm Bá Thước, Phường Cầu Kiệu (Quận Phú Nhuận cũ). Đi sân bay 15 phút, vị trí trung tâm, đi Tân Định chưa đến 10 phút.",
 } as const;

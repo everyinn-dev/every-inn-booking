@@ -7,9 +7,10 @@ import Footer from '../../../components/Footer';
 import PremierGallery from '../../../components/PremierGallery';
 import PremierRoomCard from '../../../components/PremierRoomCard';
 import RoomBookingWidget from '../../../components/RoomBookingWidget';
-import { AreaIcon, GuestsIcon, FloorIcon, CheckIcon } from '../../../components/Icons';
-import { BRANCH_CBT, PREMIER } from '../../../data/branches';
-import { PREMIER_ROOMS, getPremierRoom } from '../../../data/premierRooms';
+import { PremierIcon } from '../../../components/PremierIcons';
+import { PremierFeatureList, PremierPerk } from '../../../components/PremierParts';
+import { BRANCH_CBT } from '../../../data/branches';
+import { PREMIER_COMMON, PREMIER_LOCATION, PREMIER_ROOMS, getPremierRoom } from '../../../data/premierRooms';
 import { branch2Enabled, webBookingEnabled } from '../../../lib/server/bff';
 
 /**
@@ -61,18 +62,20 @@ export default async function PremierRoomPage({ params }: { params: Promise<{ sl
           <div className="container">
             <span className="class-tag">Premier · {BRANCH_CBT.name}</span>
             <h1>{room.name}</h1>
-            <div className="room-detail-meta">
-              <span>
-                <AreaIcon /> {room.area}m²
-              </span>
-              <span>
-                <GuestsIcon /> Tối đa {room.guests} khách
-              </span>
-              <span>
-                <FloorIcon /> Tầng {room.floor}
-              </span>
-              <span>🍳 {room.kitchen}</span>
-            </div>
+            <ul className="pre-tags pre-tags-lg" aria-label="Thông tin phòng">
+              <li>
+                <PremierIcon name="area" size={15} /> {room.area} m²
+              </li>
+              <li>
+                <PremierIcon name="guests" size={15} /> {room.guestsLabel}
+              </li>
+              <li>
+                <PremierIcon name="floor" size={15} /> Tầng {room.floor}
+              </li>
+              <li>
+                <PremierIcon name="kitchen" size={15} /> {room.kitchen}
+              </li>
+            </ul>
           </div>
         </section>
 
@@ -91,25 +94,23 @@ export default async function PremierRoomPage({ params }: { params: Promise<{ sl
               </div>
 
               <div className="content-block">
-                <h2>Tiện nghi</h2>
-                <div className="amenities-grid">
-                  {room.amenities.map((label) => (
-                    <div key={label} className="amenity-item">
-                      <CheckIcon />
-                      <span>{label}</span>
-                    </div>
-                  ))}
-                </div>
+                <h2>Điểm nổi bật của {room.roomNumber}</h2>
+                <PremierFeatureList items={room.signature} variant="inline" withNotes />
+              </div>
+
+              <PremierPerk />
+
+              <div className="content-block">
+                <h2>Tiện nghi mọi studio Premier</h2>
+                <PremierFeatureList items={PREMIER_COMMON} />
               </div>
 
               <div className="content-block">
-                <h2>Đặc quyền Premier & chi nhánh</h2>
-                <ul className="pre-highlights">
-                  {PREMIER.highlights.map((h) => (
-                    <li key={h}>{h}</li>
-                  ))}
-                </ul>
-                <p className="pre-address">📍 {BRANCH_CBT.address}</p>
+                <h2>Vị trí</h2>
+                <p className="pre-address">
+                  <PremierIcon name="pin" size={16} /> {BRANCH_CBT.name} — {BRANCH_CBT.address}
+                </p>
+                <PremierFeatureList items={PREMIER_LOCATION} variant="inline" />
               </div>
             </div>
 

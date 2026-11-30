@@ -12,9 +12,11 @@ import { dayOf, mmss, stayLabel, timeOf, vnd } from "@/shared/booking-kit/format
 import { useLongPoll, useServerCountdown } from "@/shared/booking-kit/live";
 import { LIVE_STATUSES, TIER_LABEL, type Preview, type SessionView } from "@/shared/booking-kit/types";
 import { api, copyText, downloadQrImage, roomMedia, writeActiveHold } from "@/lib/booking/client";
+import { PREMIER_ROOMS } from "@/data/premierRooms";
 
-// "haven-101" → "101", "premier-pre00" → "PRE00" (MP-4: Premier room numbers are alphanumeric)
-const roomNumberOf = (s: SessionView) => (s.room.id.split("-").pop() ?? s.room.id).toUpperCase();
+// "haven-101" → "101"; Premier ids keep premier-pre0N but the rooms are called S00–S03 (MP-4c)
+const roomNumberOf = (s: SessionView) =>
+  PREMIER_ROOMS.find((r) => r.id === s.room.id)?.roomNumber ?? (s.room.id.split("-").pop() ?? s.room.id).toUpperCase();
 
 function useToast(): [string | null, (t: string) => void] {
   const [t, set] = useState<string | null>(null);
