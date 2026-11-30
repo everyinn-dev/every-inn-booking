@@ -7,11 +7,13 @@ import Footer from '../../../components/Footer';
 import PremierGallery from '../../../components/PremierGallery';
 import PremierRoomCard from '../../../components/PremierRoomCard';
 import RoomBookingWidget from '../../../components/RoomBookingWidget';
+import RoomPricePanel from '../../../components/RoomPricePanel';
 import { PremierIcon } from '../../../components/PremierIcons';
 import { PremierFeatureList, PremierPerk } from '../../../components/PremierParts';
 import { BRANCH_CBT } from '../../../data/branches';
 import { PREMIER_COMMON, PREMIER_LOCATION, PREMIER_ROOMS, getPremierRoom } from '../../../data/premierRooms';
-import { branch2Enabled, webBookingEnabled } from '../../../lib/server/bff';
+import { branch2Enabled, roomPricingEnabled, webBookingEnabled } from '../../../lib/server/bff';
+import { findRoomPrice, loadRoomPricing, panelPropsFor } from '../../../lib/server/roomPricing';
 
 /**
  * MP-4b: Premier room page (Every Inn Cầm Bá Thước). Exists ONLY when BRANCH2_ENABLED="true": with the flag off it is
@@ -34,16 +36,19 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function PremierRoomPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const [branch2On, bookingOn] = await Promise.all([branch2Enabled(), webBookingEnabled()]);
+  const [branch2On, bookingOn, roomPricingOn] = await Promise.all([branch2Enabled(), webBookingEnabled(), roomPricingEnabled()]);
   if (!branch2On) notFound();
   const room = getPremierRoom(slug);
   if (!room) notFound();
+  // RP-4: this studio's own price from Booking Core (null → the static widget, exactly as before)
+  const pricingCtx = roomPricingOn ? await loadRoomPricing() : null;
+  const panel = panelPropsFor(pricingCtx, room, room.name, bookingOn);
   const others = PREMIER_ROOMS.filter((r) => r.id !== room.id);
 
   return (
     <>
-      <Header showSelfBooking={bookingOn} />
-      <main id="room-detail-main" className="pre-detail">
+      <Header showSelfBooking={bookingOn} pricesLink={!roomPricingOn} />
+      <main id="room-detail-main" className={panel ? 'pre-detail rp-page' : 'pre-detail'}>
         <nav className="breadcrumb" aria-label="Đường dẫn trang">
           <div className="container">
             <ul>
@@ -114,7 +119,7 @@ export default async function PremierRoomPage({ params }: { params: Promise<{ sl
               </div>
             </div>
 
-            <RoomBookingWidget priceClass="premier" />
+            {panel ? <RoomPricePanel {...panel} /> : <RoomBookingWidget priceClass="premier" />}
           </div>
         </section>
 
@@ -124,7 +129,7 @@ export default async function PremierRoomPage({ params }: { params: Promise<{ sl
               <h2>Phòng Premier khác</h2>
               <div className="pre-grid">
                 {others.map((r) => (
-                  <PremierRoomCard key={r.id} room={r} />
+                  <PremierRoomCard key={r.id} room={r} fromPrice={findRoomPrice(pricingCtx, r)?.from ?? undefined} />
                 ))}
               </div>
             </div>

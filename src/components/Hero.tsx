@@ -2,7 +2,8 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 
-export default function Hero() {
+/** RP-4: pricesLink=false when the home price table is not rendered (prices live on each room page). */
+export default function Hero({ pricesLink = true }: { pricesLink?: boolean }) {
   return (
     <section className="hero" aria-label="Every Inn – Hotels, Homes and Everything In">
       <img
@@ -28,8 +29,17 @@ export default function Hero() {
         </h1>
         <p className="hero-sub">Một nơi để vừa hòa mình vào nhịp sống Sài Gòn, vừa giữ cho mình một góc bình yên riêng.</p>
         <div className="hero-actions">
-          <Link href="#pricing" className="btn-primary">Xem bảng giá</Link>
-          <Link href="#rooms" className="btn-outline-light">Khám phá phòng</Link>
+          {pricesLink ? (
+            <>
+              <Link href="#pricing" className="btn-primary">Xem bảng giá</Link>
+              <Link href="#rooms" className="btn-outline-light">Khám phá phòng</Link>
+            </>
+          ) : (
+            <>
+              <Link href="#rooms" className="btn-primary">Xem phòng &amp; giá</Link>
+              <Link href="#location" className="btn-outline-light">Xem vị trí</Link>
+            </>
+          )}
         </div>
       </div>
     </section>

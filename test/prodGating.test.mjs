@@ -80,13 +80,13 @@ describe("production gating invariants", () => {
     const home = readFileSync(resolve("../src/app/page.tsx"), "utf8");
     assert.match(home, /export const dynamic = ["']force-dynamic["']/);
     assert.match(home, /bookingOn && <HomeBooking \/>/);
-    assert.match(home, /<Header showSelfBooking=\{bookingOn\} \/>/);
+    assert.match(home, /<Header showSelfBooking=\{bookingOn\}[^>]*\/>/);
     assert.match(home, /<Footer showSelfBooking=\{bookingOn\} showBranch2=\{branch2On\} \/>/);
     assert.match(home, /loyaltyOn && <LoyaltyLookup comingSoon=\{false\} \/>/);
 
     const room = readFileSync(resolve("../src/app/room/[id]/page.tsx"), "utf8");
     assert.match(room, /export const dynamic = ["']force-dynamic["']/);
-    assert.match(room, /<Header showSelfBooking=\{bookingOn\} \/>/);
+    assert.match(room, /<Header showSelfBooking=\{bookingOn\}[^>]*\/>/);
     assert.match(room, /<Footer showSelfBooking=\{bookingOn\} \/>/);
 
     const header = readFileSync(resolve("../src/components/Header.tsx"), "utf8");
@@ -118,11 +118,11 @@ describe("production gating invariants", () => {
   it("home passes the flag to every Premier / Cầm Bá Thước surface and nothing renders it unconditionally", () => {
     const home = readFileSync(resolve("../src/app/page.tsx"), "utf8");
     assert.match(home, /branch2Enabled\(\)/);
-    assert.match(home, /<Rooms showPremier=\{branch2On\} \/>/);
+    assert.match(home, /<Rooms showPremier=\{branch2On\}[^>]*\/>/);
     assert.match(home, /<Pricing showPremier=\{branch2On\} \/>/);
     const rooms = readFileSync(resolve("../src/components/Rooms.tsx"), "utf8");
     assert.match(rooms, /showPremier = false/);
-    assert.match(rooms, /\{showPremier && <PremierBlock \/>\}/);
+    assert.match(rooms, /\{showPremier && <PremierBlock[^>]*\/>\}/);
     const pricing = readFileSync(resolve("../src/components/Pricing.tsx"), "utf8");
     assert.match(pricing, /showPremier = false/);
     assert.match(pricing, /\{showPremier && <PriceRow classKey="premier"/);

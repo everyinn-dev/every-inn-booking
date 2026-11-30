@@ -11,7 +11,10 @@ const CLASS_META: Record<string, { tagline: string; badge: string | null }> = {
   Haven: { tagline: 'Gọn gàng, sạch sẽ, đủ tiện nghi cho mọi hành trình.', badge: null },
 };
 
-function ClassBlock({ className }: { className: string }) {
+/** RP-4: landing room id → its cheapest list price from Booking Core (absent = static class price). */
+type FromPrices = Record<string, number>;
+
+function ClassBlock({ className, prices }: { className: string; prices?: FromPrices }) {
   const rooms = getRoomsByClass(className);
   const meta = CLASS_META[className] ?? { tagline: '', badge: null };
   return (
@@ -27,7 +30,7 @@ function ClassBlock({ className }: { className: string }) {
       </div>
       <div className="room-grid">
         {rooms.map((room) => (
-          <RoomCard key={room.id} room={room} />
+          <RoomCard key={room.id} room={room} fromPrice={prices?.[room.id]} />
         ))}
       </div>
     </div>
@@ -38,7 +41,7 @@ function ClassBlock({ className }: { className: string }) {
  * MP-4c: Premier (Every Inn Cầm Bá Thước) — owner copy, the day-stay perk, landscape studio cards S00–S03, then what
  * every studio has. Rendered only when BRANCH2_ENABLED (prod off until go-live).
  */
-function PremierBlock() {
+function PremierBlock({ prices }: { prices?: FromPrices }) {
   return (
     <div className="room-class-block" id="class-premier">
       <div className="room-class-header">
@@ -53,7 +56,7 @@ function PremierBlock() {
       <PremierPerk />
       <div className="pre-grid">
         {PREMIER_ROOMS.map((room, i) => (
-          <PremierRoomCard key={room.id} room={room} priority={i === 0} />
+          <PremierRoomCard key={room.id} room={room} priority={i === 0} fromPrice={prices?.[room.id]} />
         ))}
       </div>
       <div className="pre-common">
@@ -64,7 +67,7 @@ function PremierBlock() {
   );
 }
 
-export default function Rooms({ showPremier = false }: { showPremier?: boolean }) {
+export default function Rooms({ showPremier = false, prices }: { showPremier?: boolean; prices?: FromPrices }) {
   return (
     <section id="rooms" className="room-classes" aria-labelledby="rooms-heading">
       <div className="container">
@@ -77,9 +80,9 @@ export default function Rooms({ showPremier = false }: { showPremier?: boolean }
           </p>
         </div>
         <div id="rooms-root" aria-live="polite">
-          {showPremier && <PremierBlock />}
+          {showPremier && <PremierBlock prices={prices} />}
           {ROOM_CLASSES.map((cls) => (
-            <ClassBlock key={cls} className={cls} />
+            <ClassBlock key={cls} className={cls} prices={prices} />
           ))}
         </div>
       </div>
