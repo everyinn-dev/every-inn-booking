@@ -42,7 +42,7 @@ export const storefrontDoc = () => ({
   bank: { bankId: "MB", account: "0906314109999", holderName: "HO KINH DOANH EVERY INN" },
   rooms,
   properties: [
-    { id: "prop-01", name: "Every Inn Phan Xích Long", address: "69/24L1 Nguyễn Công Hoan", hotline: "0906314109" },
+    { id: "prop-01", name: "Every Inn Nguyễn Công Hoan", address: "69/24L1 Nguyễn Công Hoan", hotline: "0906314109" },
     { id: "prop-02", name: "Every Inn Cầm Bá Thước", address: "34 Cầm Bá Thước", hotline: "0906314109" },
   ],
   rates: {

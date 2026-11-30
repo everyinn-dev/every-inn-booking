@@ -2,12 +2,15 @@ import React from 'react';
 import Link from 'next/link';
 import PremierGallery from './PremierGallery';
 import { PremierIcon } from './PremierIcons';
+import PromoFlash from './PromoFlash';
 import { getCheapestPrice, fmtVND } from '../data/pricing';
 import type { PremierRoom } from '../data/premierRooms';
 
 /**
  * MP-4c: landscape Premier studio card. Tags: 3 neutral facts (area · guests · kitchen) + the studio's own
  * highlight(s) as accent tags, all with the same line icons.
+ * The whole card opens the studio: the photo is its own link (so swiping still works) and the title link stretches
+ * over the text area (`.pre-card-link::after`).
  */
 export default function PremierRoomCard({ room, priority = false, fromPrice }: { room: PremierRoom; priority?: boolean; fromPrice?: number }) {
   const href = `/premier/${room.slug}`;
@@ -16,11 +19,14 @@ export default function PremierRoomCard({ room, priority = false, fromPrice }: {
       <div className="pre-card-media">
         <PremierGallery photos={room.photos} alt={room.name} variant="card" href={href} priority={priority} />
         <span className="pre-card-tag">Tầng {room.floor}</span>
+        <PromoFlash priceClass="premier" />
       </div>
       <div className="pre-card-body">
         <div className="pre-card-title">
           <h4>
-            <Link href={href}>{room.name}</Link>
+            <Link href={href} className="pre-card-link">
+              {room.name}
+            </Link>
           </h4>
           <span className="pre-card-price">từ {fmtVND(fromPrice ?? getCheapestPrice('premier'))}</span>
         </div>

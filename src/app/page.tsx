@@ -2,6 +2,7 @@ import Header from '../components/Header';
 import Hero from '../components/Hero';
 import Rooms from '../components/Rooms';
 import Pricing from '../components/Pricing';
+import PromoShowcase from '../components/PromoShowcase';
 import LoyaltyLookup from '../components/LoyaltyLookup';
 import GoogleReviews from '../components/GoogleReviews';
 import Location from '../components/Location';
@@ -29,13 +30,15 @@ export default async function Home() {
       <Hero pricesLink={!roomPricingOn} />
       {/* LSB-4: omitted completely when WEB_BOOKING_ENABLED=false so prod guests see no self-booking UI */}
       {bookingOn && <HomeBooking />}
-      {/* MP-4: Premier / Cầm Bá Thước only when BRANCH2_ENABLED=true (prod false until go-live) */}
+      {/* Season promo cards: inside the price table when it is shown, else in their own strip above the rooms */}
+      {roomPricingOn && <PromoShowcase section showPremier={branch2On} />}
+      {/* MP-4: Premier / Cầm Bá Thước only when BRANCH2_ENABLED=true */}
       <Rooms showPremier={branch2On} prices={roomPricingOn ? fromPrices : undefined} />
       {/* Loyalty lookup (hạng thành viên & tem): shown only when LOYALTY_ENABLED=true (dev).
           Omitted completely when false (prod) — set LOYALTY_ENABLED="true" in wrangler.jsonc to bring it back. */}
       {loyaltyOn && <LoyaltyLookup comingSoon={false} />}
       <GoogleReviews />
-      <Location />
+      <Location showBranch2={branch2On} />
       {/* RP-4: with ROOM_PRICING_ENABLED each room page shows its own price; the table stays for prod (flag off) */}
       {!roomPricingOn && <Pricing showPremier={branch2On} />}
       <Footer showSelfBooking={bookingOn} showBranch2={branch2On} />

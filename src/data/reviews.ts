@@ -62,3 +62,24 @@ export const GOOGLE_REVIEWS: GoogleReview[] = [
     photos: ['/reviews/ha-nang-1.jpg'],
   },
 ];
+
+/**
+ * Reviews per branch (room pages show the reviews of the room's own branch).
+ * Cầm Bá Thước is new: add its curated reviews + rating/count here once guests leave them on Google Maps
+ * (photos in /public/reviews/cbt/…). While `reviews` is empty its pages show a "chi nhánh mới" card and the
+ * Nguyễn Công Hoan reviews, clearly labelled as such.
+ */
+export interface BranchReviews {
+  branchName: string;
+  source: { rating: number | null; count: number; url: string };
+  reviews: GoogleReview[];
+}
+
+export const REVIEWS_BY_BRANCH: Record<string, BranchReviews> = {
+  'prop-01': { branchName: 'Every Inn Nguyễn Công Hoan', source: GOOGLE_REVIEWS_SOURCE, reviews: GOOGLE_REVIEWS },
+  'prop-02': {
+    branchName: 'Every Inn Cầm Bá Thước',
+    source: { rating: null, count: 0, url: 'https://maps.app.goo.gl/9tfvsXeN24cdWY9v9' },
+    reviews: [],
+  },
+};

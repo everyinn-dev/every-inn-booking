@@ -10,7 +10,9 @@ import RoomBookingWidget from '../../../components/RoomBookingWidget';
 import RoomPricePanel from '../../../components/RoomPricePanel';
 import { PremierIcon } from '../../../components/PremierIcons';
 import { PremierFeatureList, PremierHighlights, PremierPerk } from '../../../components/PremierParts';
-import { BRANCH_CBT } from '../../../data/branches';
+import BranchMap from '../../../components/BranchMap';
+import GoogleReviews from '../../../components/GoogleReviews';
+import { BRAND_PITCH, BRANCH_CBT } from '../../../data/branches';
 import { PREMIER_COMMON, PREMIER_LOCATION, PREMIER_ROOMS, getPremierRoom } from '../../../data/premierRooms';
 import { branch2Enabled, roomPricingEnabled, webBookingEnabled } from '../../../lib/server/bff';
 import { findRoomPrice, loadRoomPricing, panelPropsFor } from '../../../lib/server/roomPricing';
@@ -28,7 +30,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const title = `${room.name} | ${BRANCH_CBT.name} – 34 Cầm Bá Thước, P.Cầu Kiệu, TP.HCM`;
   return {
     title,
-    description: `${room.name} – ${room.shortDesc}`,
+    description: `${room.name} – ${room.shortDesc} ${BRANCH_CBT.name}: ${BRAND_PITCH}`,
     alternates: { canonical: `/premier/${room.slug}` },
     openGraph: { title, description: room.shortDesc, images: [{ url: room.photos[0]!.lg, width: 1280, height: 853, alt: room.name }], type: 'website', locale: 'vi_VN', siteName: 'Every Inn' },
   };
@@ -81,7 +83,7 @@ export default async function PremierRoomPage({ params }: { params: Promise<{ sl
                 <PremierIcon name="kitchen" size={15} /> {room.kitchen}
               </li>
             </ul>
-            <PremierHighlights className="pre-hl-detail" />
+            <PremierHighlights className="pre-hl-min pre-hl-detail" />
           </div>
         </section>
 
@@ -112,11 +114,16 @@ export default async function PremierRoomPage({ params }: { params: Promise<{ sl
               </div>
 
               <div className="content-block">
-                <h2>Vị trí</h2>
-                <p className="pre-address">
-                  <PremierIcon name="pin" size={16} /> {BRANCH_CBT.name} — {BRANCH_CBT.address}
-                </p>
-                <PremierFeatureList items={PREMIER_LOCATION} variant="inline" />
+                <h2>Nơi bạn sẽ ở</h2>
+                <p className="loc-pitch">{BRAND_PITCH}</p>
+                <ul className="pre-tags" aria-label="Khoảng cách">
+                  {PREMIER_LOCATION.map((f) => (
+                    <li key={f.label}>
+                      <PremierIcon name={f.icon} size={14} /> {f.label}
+                    </li>
+                  ))}
+                </ul>
+                <BranchMap branch={BRANCH_CBT} />
               </div>
             </div>
 
@@ -136,6 +143,7 @@ export default async function PremierRoomPage({ params }: { params: Promise<{ sl
             </div>
           </section>
         )}
+        <GoogleReviews branchId={BRANCH_CBT.id} compact />
       </main>
       <Footer showSelfBooking={bookingOn} showBranch2 />
     </>

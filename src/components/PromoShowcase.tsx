@@ -1,6 +1,6 @@
 "use client";
 import React, { useEffect, useState } from 'react';
-import { PRICE_MANAGER, fmtVND } from '../data/pricing';
+import { PRICE_MANAGER, fmtVND, type RoomClassKey } from '../data/pricing';
 
 const VI_DAYS_SHORT = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 const DAY_TYPE_LABEL: Record<string, string> = { combo3h: 'Combo 3H', overnight: 'Qua đêm', dayroom: 'Phòng ngày' };
@@ -29,7 +29,7 @@ function Countdown({ n }: { n: number | null }) {
  * Promo cards above the price table. Reads everything from PRICE_MANAGER (src/data/pricing.ts).
  * Colours/decoration live in CSS variables + `.promo-deco` so a seasonal overlay can restyle it.
  */
-export default function PromoShowcase() {
+export default function PromoShowcase({ showPremier = false, section = false }: { showPremier?: boolean; section?: boolean }) {
   const { promo, specialDeal } = PRICE_MANAGER;
   // Computed after mount so server HTML and first client render match (no hydration mismatch).
   const [now, setNow] = useState<Date | null>(null);
@@ -39,21 +39,28 @@ export default function PromoShowcase() {
   const dealLive = specialDeal.enabled && (!now || !specialDeal.endsOn || now <= endOf(specialDeal.endsOn));
   if (!promoLive && !dealLive) return null;
 
-  const percent = Math.max(promo.percentByClass.haven, promo.percentByClass.signature);
+  // classes that really get the discount (Premier only while branch 2 is shown)
+  const shown: RoomClassKey[] = showPremier ? ['haven', 'signature', 'premier'] : ['haven', 'signature'];
+  const classes = shown.filter((c) => promo.percentByClass[c] > 0);
+  const percent = Math.max(0, ...classes.map((c) => promo.percentByClass[c]));
+  const classLabel = classes.length === 3 ? 'Mọi hạng phòng' : classes.map((c) => c[0]!.toUpperCase() + c.slice(1)).join(' · ');
   const dayList = promo.days.length === 6 && !promo.days.includes(6) ? 'CN – T6' : promo.days.map((d) => VI_DAYS_SHORT[d]).join(', ');
   const excluded = Object.entries(promo.dayExclusions)
     .flatMap(([d, types]) => types.map((t) => `${VI_DAYS_SHORT[Number(d)]}: ${DAY_TYPE_LABEL[t] ?? t}`))
     .join(' · ');
-  const holidays = promo.holidays.map((h) => h.slice(8, 10)).join(', ');
-  const holidayMonth = promo.holidays[0] ? promo.holidays[0].slice(5, 7) : '';
+  // only holidays still ahead (a past "Lễ 22–24/11" is noise)
+  const vnToday = now ? new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10) : '';
+  const upcoming = promo.holidays.filter((h) => !vnToday || h >= vnToday);
+  const holidays = upcoming.map((h) => h.slice(8, 10)).join(', ');
+  const holidayMonth = upcoming[0] ? upcoming[0].slice(5, 7) : '';
 
-  return (
+  const cards = (
     <div className="promo-showcase" aria-label="Ưu đãi đang diễn ra">
       {promoLive && (
         <article className="promo-card promo-card--main">
           <div className="promo-sticker" aria-hidden="true">
             <b>-{percent}%</b>
-            <small>Haven · Signature</small>
+            <small>{classLabel}</small>
           </div>
           <div className="promo-body">
             <div className="promo-kicker">{promo.label}</div>
@@ -80,12 +87,23 @@ export default function PromoShowcase() {
               Từ {specialDeal.minUnits} đêm giảm thêm <span className="promo-money">{fmtVND(specialDeal.flatOff)}</span>
             </h3>
             <p className="promo-valid">
-              <span>Qua đêm &amp; Phòng ngày · đến hết <strong>{specialDeal.endsOn ? fmtDM(specialDeal.endsOn) : '—'}</strong></span>
+              <span>Qua đêm &amp; Phòng ngày · mọi hạng phòng · đến hết <strong>{specialDeal.endsOn ? fmtDM(specialDeal.endsOn) : '—'}</strong></span>
               <Countdown n={daysLeft(specialDeal.endsOn, now)} />
             </p>
           </div>
         </article>
       )}
     </div>
+  );
+  if (!section) return cards;
+  // Home with per-room prices (no price table): the cards get their own light section above the rooms
+  return (
+    <section id="uu-dai" className="promo-strip" aria-labelledby="promo-strip-heading">
+      <div className="container">
+        <h2 id="promo-strip-heading" className="promo-strip-title">Ưu đãi đang diễn ra</h2>
+        {cards}
+        <p className="promo-strip-note">Ưu đãi được áp dụng khi Home báo giá qua tin nhắn.</p>
+      </div>
+    </section>
   );
 }

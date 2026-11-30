@@ -1,5 +1,5 @@
 import React from 'react';
-import { GOOGLE_REVIEWS, GOOGLE_REVIEWS_SOURCE } from '../data/reviews';
+import { REVIEWS_BY_BRANCH } from '../data/reviews';
 
 function GoogleG({ size = 18 }: { size?: number }) {
   return (
@@ -30,62 +30,87 @@ function StarMeter({ rating }: { rating: number }) {
   );
 }
 
-export default function GoogleReviews() {
-  const { rating, count, url } = GOOGLE_REVIEWS_SOURCE;
-  const ratingText = rating.toFixed(1).replace('.', ',');
+/**
+ * Google reviews of one branch (default: Nguyễn Công Hoan, the home page). A branch with no curated reviews yet
+ * (Cầm Bá Thước) shows a "chi nhánh mới" card and the Nguyễn Công Hoan reviews under an explicit label.
+ */
+export default function GoogleReviews({ branchId = 'prop-01', compact = false }: { branchId?: string; compact?: boolean }) {
+  const own = REVIEWS_BY_BRANCH[branchId] ?? REVIEWS_BY_BRANCH['prop-01']!;
+  const isNew = own.reviews.length === 0;
+  const shown = isNew ? REVIEWS_BY_BRANCH['prop-01']! : own;
+  const { rating, count, url } = own.source;
+  const ratingText = rating !== null ? rating.toFixed(1).replace('.', ',') : '';
+  const headingId = `gr-heading-${branchId}`;
   return (
-    <section id="reviews" className="gr-section" aria-labelledby="gr-heading">
+    <section id="reviews" className={`gr-section${compact ? ' is-compact' : ''}`} aria-labelledby={headingId}>
       <div className="container">
         <div className="gr-head">
           <div className="gr-kicker">
             <GoogleG />
             <span>Đánh giá từ Google</span>
           </div>
-          <h2 id="gr-heading">Khách đã nói gì về Every Inn</h2>
+          <h2 id={headingId}>{branchId === 'prop-01' && !compact ? 'Khách đã nói gì về Every Inn' : `Khách nói gì về ${own.branchName}`}</h2>
         </div>
 
         <div className="gr-layout">
-          <aside className="gr-score" aria-label={`Điểm Google ${ratingText} trên 5 sao, trên ${count} đánh giá`}>
-            <div className="gr-score-title">Rating</div>
-            <div className="gr-score-num" aria-hidden="true">
-              {ratingText}
-              <span className="gr-score-max">/5</span>
-            </div>
-            <StarMeter rating={rating} />
-            <div className="gr-score-count" aria-hidden="true">trên {count} đánh giá</div>
-            <a className="gr-score-link" href={url} target="_blank" rel="noopener noreferrer">
-              Xem trên Google Maps
-            </a>
-          </aside>
+          {isNew || rating === null ? (
+            <aside className="gr-score gr-score--new" aria-label={`${own.branchName} là chi nhánh mới`}>
+              <div className="gr-score-title">Chi nhánh mới</div>
+              <p className="gr-new-text">Đánh giá của khách ở {own.branchName} đang được cập nhật.</p>
+              <a className="gr-score-link" href={url} target="_blank" rel="noopener noreferrer">
+                Xem & đánh giá trên Google Maps
+              </a>
+            </aside>
+          ) : (
+            <aside className="gr-score" aria-label={`Điểm Google ${ratingText} trên 5 sao, trên ${count} đánh giá`}>
+              <div className="gr-score-title">Rating</div>
+              <div className="gr-score-num" aria-hidden="true">
+                {ratingText}
+                <span className="gr-score-max">/5</span>
+              </div>
+              <StarMeter rating={rating} />
+              <div className="gr-score-count" aria-hidden="true">trên {count} đánh giá</div>
+              <a className="gr-score-link" href={url} target="_blank" rel="noopener noreferrer">
+                Xem trên Google Maps
+              </a>
+            </aside>
+          )}
 
-          <div className="gr-rail" tabIndex={0} role="region" aria-label="Các đánh giá của khách trên Google">
-            {GOOGLE_REVIEWS.map((r) => (
-              <article className="gr-card" key={r.name}>
-                <div className={`gr-photos gr-photos--${r.photos.length}`}>
-                  {r.photos.map((src, i) => (
-                    <img
-                      key={src}
-                      src={src}
-                      alt={`Ảnh khách ${r.name} chụp tại Every Inn${r.photos.length > 1 ? ` (${i + 1})` : ''}`}
-                      width={900}
-                      height={900}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  ))}
-                </div>
-                <div className="gr-body">
-                  <p className="gr-text">“{r.text}”</p>
-                  <div className="gr-meta">
-                    <strong>{r.name}</strong>
-                    <span className="gr-meta-right">
-                      <span className="gr-stars" aria-label={`${r.stars} sao`}>{STARS}</span>
-                      <GoogleG size={14} />
-                    </span>
+          <div className="gr-rail-wrap">
+            {isNew && (
+              <p className="gr-rail-label">
+                Cùng đội ngũ Every Inn · khách nói về {shown.branchName} ({shown.source.rating?.toFixed(1).replace('.', ',')}★ / {shown.source.count} đánh giá)
+              </p>
+            )}
+            <div className="gr-rail" tabIndex={0} role="region" aria-label={`Các đánh giá của khách về ${shown.branchName} trên Google`}>
+              {shown.reviews.map((r) => (
+                <article className="gr-card" key={r.name}>
+                  <div className={`gr-photos gr-photos--${r.photos.length}`}>
+                    {r.photos.map((src, i) => (
+                      <img
+                        key={src}
+                        src={src}
+                        alt={`Ảnh khách ${r.name} chụp tại ${shown.branchName}${r.photos.length > 1 ? ` (${i + 1})` : ''}`}
+                        width={900}
+                        height={900}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    ))}
                   </div>
-                </div>
-              </article>
-            ))}
+                  <div className="gr-body">
+                    <p className="gr-text">“{r.text}”</p>
+                    <div className="gr-meta">
+                      <strong>{r.name}</strong>
+                      <span className="gr-meta-right">
+                        <span className="gr-stars" aria-label={`${r.stars} sao`}>{STARS}</span>
+                        <GoogleG size={14} />
+                      </span>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
           </div>
         </div>
       </div>

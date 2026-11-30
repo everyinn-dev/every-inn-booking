@@ -69,11 +69,11 @@ export const PREMIER_PERK = {
   note: 'Báo Home trước ít nhất 1 đêm · tuỳ phòng trống · không áp dụng combo giờ và qua đêm.',
 };
 
-/** MP-4c: the three things every Premier stay gets — the big tiles under the Premier header and on each studio page. */
+/** The three things every Premier stay gets — minimal tiles inside the Premier intro card and on each studio page. */
 export const PREMIER_HIGHLIGHTS: PremierFeature[] = [
   { icon: 'car', label: 'Ô tô đón tận cửa' },
-  { icon: 'parking', label: 'Bãi đỗ ô tô liên kết (có phí)', note: 'Bãi gần nhà, bãi tự thu phí' },
-  { icon: 'kitchen', label: 'Bếp riêng mọi phòng' },
+  { icon: 'parking', label: 'Bãi đỗ ô tô sát nhà (có phí)' },
+  { icon: 'kitchen', label: 'Phòng rộng thoáng, có bếp' },
 ];
 
 export const PREMIER_LOCATION: PremierFeature[] = [
