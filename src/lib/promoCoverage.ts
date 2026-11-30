@@ -14,6 +14,7 @@
  * Otherwise (promoNightly off, or one night): the first night decides start/end, any blackout night voids the stay
  * and the check-in weekday decides → 'all' or 'none'.
  * Always: minNights (> 1), applicableBookingTypes (non-empty) and bookingWindowStart/End against today (VN).
+ * PC-1 exclusionRules ("this weekday, not this booking type") follow the same weekday as above.
  * Rooms / classes are already filtered (promosForRoom). minOrderAmount and holidays are not known here (terms only).
  */
 import type { PublicPromotion } from "../shared/booking-kit/types";
@@ -69,9 +70,10 @@ export function promoCoverage(promo: PublicPromotion, stay: CoverageStay): Cover
   const dayOk = (dow: number) => days.length === 0 || days.includes(dow);
   const inRange = (d: string) => (!promo.startDate || d >= promo.startDate) && (!promo.endDate || d <= promo.endDate);
   const blackout = new Set(promo.blackoutDates ?? []);
+  const excluded = (dow: number) => (promo.exclusionRules ?? []).some((r) => r.days.includes(dow) && (r.bookingTypes.length === 0 || r.bookingTypes.includes(stay.kind)));
 
   if (stay.promoNightly && stay.kind === "dayuse" && nights.length > 1) {
-    const qualifying = nights.filter((n) => inRange(n) && dayOk(weekday(n)) && !blackout.has(n));
+    const qualifying = nights.filter((n) => inRange(n) && dayOk(weekday(n)) && !excluded(weekday(n)) && !blackout.has(n));
     if (qualifying.length === 0) return none;
     return { state: qualifying.length === nights.length ? "all" : "partial", nights, qualifying };
   }
@@ -81,6 +83,6 @@ export function promoCoverage(promo: PublicPromotion, stay: CoverageStay): Cover
   if (nights.some((n) => blackout.has(n))) return none;
   const inMs = typeof stay.checkinAt === "number" ? stay.checkinAt : Date.parse(stay.checkinAt);
   const checkinDow = stay.kind === "dayuse" && stay.promoNightly ? weekday(nights[0]!) : weekday(vnDate(inMs));
-  if (!dayOk(checkinDow)) return none;
+  if (!dayOk(checkinDow) || excluded(checkinDow)) return none;
   return { state: "all", nights, qualifying: [...nights] };
 }
