@@ -52,7 +52,7 @@
 		"LOYALTY_ENABLED": "false",
 		"BRANCH2_ENABLED": "false",
 		// RP-4: room pages show each room's own price from Booking Core; the home price table is not rendered.
-		"ROOM_PRICING_ENABLED": "false"
+		"ROOM_PRICING_ENABLED": "true"
 	},
 	// Workers Rate Limiting (per IP, short windows; long windows live in agent-core D1 — D4)
 	"ratelimits": [

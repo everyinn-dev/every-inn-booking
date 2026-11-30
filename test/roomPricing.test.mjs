@@ -28,9 +28,9 @@ beforeEach(() => {
 });
 
 describe("RP-4 flag", () => {
-  it("wrangler.jsonc: ROOM_PRICING_ENABLED off in production, on in env.dev", () => {
+  it("wrangler.jsonc: ROOM_PRICING_ENABLED on in production (D-12 go-live 2026-11-30) with self-booking, loyalty and branch 2 still off; on in env.dev", () => {
     const raw = readFileSync(resolve("../wrangler.jsonc"), "utf8");
-    assert.match(raw, /"BRANCH2_ENABLED": "false",[\s\S]*?"ROOM_PRICING_ENABLED": "false"/);
+    assert.match(raw, /"WEB_BOOKING_ENABLED": "false",\s*"LOYALTY_ENABLED": "false",\s*"BRANCH2_ENABLED": "false",[\s\S]*?"ROOM_PRICING_ENABLED": "true"/);
     assert.match(raw, /"BRANCH2_ENABLED": "true",\s*"ROOM_PRICING_ENABLED": "true"/);
   });
 
