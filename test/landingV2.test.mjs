@@ -4,7 +4,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { getEffectivePrices } from '../src/data/pricing.ts';
 import { BRAND_PITCH, BRANCH_CBT, BRANCH_NAME, BRANCH_PXL } from '../src/data/branches.ts';
@@ -62,6 +62,9 @@ test('reviews per branch: Cầm Bá Thước shows its own Google reviews (4,8�
   assert.match(cbt.note, /Manor.*sáp nhập vào Every Inn/);
   assert.match(BRANCH_CBT.mapNote, /Manor.*sáp nhập vào Every Inn/);
   assert.match(src('src/components/GoogleReviews.tsx'), /r\.photos\.length > 0 &&/);
+  const withPhotos = Object.fromEntries(cbt.reviews.map((r) => [r.name, r.photos.length]));
+  assert.deepEqual([withPhotos['Thư Bùi'], withPhotos['Vi Hà'], withPhotos['Thanh Mai'], withPhotos['Thanh Ngoc Tran']], [2, 2, 1, 1]);
+  for (const r of cbt.reviews) for (const ph of r.photos) assert.ok(existsSync(resolve('public' + ph)), ph);
 });
 
 test('Premier intro: 3 tiles with the owner wording, inside the intro card', () => {
