@@ -79,38 +79,38 @@ export interface BranchReviews {
 
 /**
  * Every Inn Cầm Bá Thước — Google Maps place 0xe86325c0ccfb2f90 (formerly "Manor Staycation & Home", merged into
- * Every Inn in 2026). Hand-picked from the Business Profile on 2026-12-01: 4,8★ / 35 reviews. Text verbatim,
- * no photos yet (add downloaded copies under /public/reviews/cbt/ when the owner picks them).
+ * Every Inn in 2026). Hand-picked from the Business Profile on 2026-12-01: 4,8★ / 35 reviews. Text verbatim; photos
+ * are downloaded copies (900×900, owner asked 2026-12-01) in /public/reviews/cbt — never hotlink googleusercontent.
  */
 export const CBT_REVIEWS: GoogleReview[] = [
   {
-    name: 'Thanh Mai',
+    name: 'Thư Bùi',
     stars: 5,
-    text: 'Cái home này nó chill nó sang mà nó privite xĩu 🥹 Phòng đầy đủ tiện nghi từ bếp đến máy chiếu, phòng thì thơmm. Bồ tui mê chỗ này roài đó nha home',
-    photos: [],
+    text: 'Mình công tác nên chọn ở phòng nằm ở lầu 1, toilet hơi bé so với các phòng còn lại nhưng sạch sẽ vô cùng luôn á, bếp núc đầy đủ xịn cực, máy chiếu nét xịn nhaa',
+    photos: ['/reviews/cbt/thu-bui-2.jpg', '/reviews/cbt/thu-bui-1.jpg'],
   },
   {
     name: 'Vi Hà',
     stars: 5,
     text: 'Mình vs ny lên SG chơi vô tình biết đến chỗ này, ko gian sáng sủa bài trí decor đẹp, có máy chiếu bếp nấu các thứ đầy đủ, WC hơi bé nma với nhu cầu của mình thì ko vấn đề gì. Mở ngăn bếp thấy chủ home có vẻ OCD giúng mình :))))) nchung khá ưng & sẽ quay lại',
-    photos: [],
+    photos: ['/reviews/cbt/vi-ha-1.jpg', '/reviews/cbt/vi-ha-2.jpg'],
   },
   {
-    name: 'Thuy Trang Nguyen',
+    name: 'Thanh Mai',
     stars: 5,
-    text: 'Manor không làm mình thất vọng chút nào 🌹. Khu vực ở gần khu Phan Xích Long ăn uống cafe siêu tiện, phòng rộng rãi và thoáng. Có bé mèo lễ tân thân thiện cute vô cùng 🫶🏻',
-    photos: [],
-  },
-  {
-    name: 'Thư Bùi',
-    stars: 5,
-    text: 'Mình công tác nên chọn ở phòng nằm ở lầu 1, toilet hơi bé so với các phòng còn lại nhưng sạch sẽ vô cùng luôn á, bếp núc đầy đủ xịn cực, máy chiếu nét xịn nhaa',
-    photos: [],
+    text: 'Cái home này nó chill nó sang mà nó privite xĩu 🥹 Phòng đầy đủ tiện nghi từ bếp đến máy chiếu, phòng thì thơmm. Bồ tui mê chỗ này roài đó nha home',
+    photos: ['/reviews/cbt/thanh-mai-1.jpg'],
   },
   {
     name: 'Thanh Ngoc Tran',
     stars: 5,
     text: 'Home xinh yêu lắm mấy mom ơi, sạch sẽ với dịch vụ oke lắm. Mình thích nhất bé mèo siêu dth ở đây.',
+    photos: ['/reviews/cbt/thanh-ngoc-tran-1.jpg'],
+  },
+  {
+    name: 'Thuy Trang Nguyen',
+    stars: 5,
+    text: 'Manor không làm mình thất vọng chút nào 🌹. Khu vực ở gần khu Phan Xích Long ăn uống cafe siêu tiện, phòng rộng rãi và thoáng. Có bé mèo lễ tân thân thiện cute vô cùng 🫶🏻',
     photos: [],
   },
   {
