@@ -9,6 +9,9 @@ import RoomReelPlayer from '../../../components/RoomReelPlayer';
 import RoomBookingWidget from '../../../components/RoomBookingWidget';
 import RoomPricePanel from '../../../components/RoomPricePanel';
 import RoomCard from '../../../components/RoomCard';
+import BranchMap from '../../../components/BranchMap';
+import GoogleReviews from '../../../components/GoogleReviews';
+import { BRAND_PITCH, BRANCH_PXL } from '../../../data/branches';
 import { AreaIcon, GuestsIcon, FloorIcon, BedIcon, CheckIcon } from '../../../components/Icons';
 import { ROOMS, getRoomById, getRoomsByClass } from '../../../data/rooms';
 import { getEffectivePrices, getCheapestPrice, PRICE_MANAGER, fmtVND } from '../../../data/pricing';
@@ -37,8 +40,8 @@ export async function generateMetadata({
     };
   }
 
-  const title = `${room.name} | Every Inn – Nguyễn Công Hoan, P.Cầu Kiệu, TP.HCM`;
-  const description = `${room.name} – ${room.shortDesc} Căn hộ mini tự nhận phòng 24/7 gần sân bay Tân Sơn Nhất. Combo 3H, Qua đêm, Phòng ngày.`;
+  const title = `${room.name} | ${BRANCH_PXL.name} – P.Cầu Kiệu, TP.HCM`;
+  const description = `${room.name} – ${room.shortDesc} ${BRAND_PITCH} Tự nhận phòng 24/7. Combo 3H, Qua đêm, Phòng ngày.`;
 
   return {
     title,
@@ -97,7 +100,7 @@ export default async function RoomDetailPage({
     '@type': 'HotelRoom',
     '@id': `https://everyinn.vn/room/${room.id}#room`,
     name: room.name,
-    description: `${room.shortDesc} Tại 69/24L1 Nguyễn Công Hoan, Phường Cầu Kiệu (Quận Phú Nhuận cũ), TP.HCM.`,
+    description: `${room.shortDesc} Tại ${BRANCH_PXL.name}, ${BRANCH_PXL.address} ${BRAND_PITCH}`,
     image: room.images.hero,
     containedInPlace: {
       '@id': 'https://everyinn.vn/#hotel',
@@ -186,7 +189,9 @@ export default async function RoomDetailPage({
         {/* Room Header */}
         <section className="room-detail-header">
           <div className="container">
-            <span className="class-tag">{room.class}</span>
+            <span className="class-tag">
+              {room.class} · {BRANCH_PXL.name}
+            </span>
             <h1>{room.name}</h1>
             <div className="room-detail-meta">
               <span>
@@ -233,6 +238,12 @@ export default async function RoomDetailPage({
 
               {/* Room Video Reel Showcase */}
               <RoomReelPlayer room={room} />
+
+              <div className="content-block">
+                <h2>Nơi bạn sẽ ở</h2>
+                <p className="loc-pitch">{BRAND_PITCH}</p>
+                <BranchMap branch={BRANCH_PXL} />
+              </div>
             </div>
 
             {panel ? <RoomPricePanel {...panel} /> : <RoomBookingWidget priceClass={room.priceClass} />}
@@ -255,6 +266,7 @@ export default async function RoomDetailPage({
             </div>
           </section>
         )}
+        <GoogleReviews branchId={BRANCH_PXL.id} compact />
       </main>
 
       <Footer showSelfBooking={bookingOn} />

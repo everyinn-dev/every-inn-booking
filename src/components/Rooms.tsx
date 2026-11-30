@@ -1,7 +1,8 @@
 import React from 'react';
 import { ROOM_CLASSES, getRoomsByClass } from '../data/rooms';
 import RoomCard from './RoomCard';
-import { PREMIER } from '../data/branches';
+import { BRAND_PITCH, BRANCH_PXL, PREMIER, type BranchInfo } from '../data/branches';
+import { PremierIcon } from './PremierIcons';
 import { PREMIER_COMMON, PREMIER_ROOMS } from '../data/premierRooms';
 import { PremierFeatureList, PremierHighlights, PremierPerk } from './PremierParts';
 import PremierRoomCard from './PremierRoomCard';
@@ -14,6 +15,18 @@ const CLASS_META: Record<string, { tagline: string; badge: string | null }> = {
 /** RP-4: landing room id → its cheapest list price from Booking Core (absent = static class price). */
 type FromPrices = Record<string, number>;
 
+/** Which branch a class lives at — one quiet line under the class name. */
+function BranchNote({ branch }: { branch: BranchInfo }) {
+  return (
+    <p className="branch-note">
+      <PremierIcon name="pin" size={14} />
+      <span>
+        <strong>{branch.name}</strong> · {branch.street}
+      </span>
+    </p>
+  );
+}
+
 function ClassBlock({ className, prices }: { className: string; prices?: FromPrices }) {
   const rooms = getRoomsByClass(className);
   const meta = CLASS_META[className] ?? { tagline: '', badge: null };
@@ -25,6 +38,7 @@ function ClassBlock({ className, prices }: { className: string; prices?: FromPri
             {className}
             {meta.badge && <span className="class-badge" style={{ marginLeft: 8 }}>{meta.badge}</span>}
           </h3>
+          <BranchNote branch={BRANCH_PXL} />
           <p>{meta.tagline}</p>
         </div>
       </div>
@@ -38,22 +52,23 @@ function ClassBlock({ className, prices }: { className: string; prices?: FromPri
 }
 
 /**
- * MP-4c: Premier (Every Inn Cầm Bá Thước) — owner copy, the day-stay perk, landscape studio cards S00–S03, then what
- * every studio has. Rendered only when BRANCH2_ENABLED (prod off until go-live).
+ * Premier (Every Inn Cầm Bá Thước): one intro card — name, branch, a short line and the three highlight tiles —
+ * then the day-stay perk, the landscape studio cards S00–S03 and what every studio has.
  */
 function PremierBlock({ prices }: { prices?: FromPrices }) {
   return (
     <div className="room-class-block" id="class-premier">
-      <div className="room-class-header">
-        <div>
+      <div className="pre-intro">
+        <div className="pre-intro-head">
           <h3>
             {PREMIER.name}
-            <span className="class-badge" style={{ marginLeft: 8 }}>Chi nhánh mới</span>
+            <span className="class-badge">Chi nhánh mới</span>
           </h3>
-          <p>{PREMIER.tagline}</p>
+          <BranchNote branch={PREMIER.branch} />
+          <p className="pre-intro-text">{PREMIER.tagline}</p>
         </div>
+        <PremierHighlights className="pre-hl-min" />
       </div>
-      <PremierHighlights />
       <PremierPerk />
       <div className="pre-grid">
         {PREMIER_ROOMS.map((room, i) => (
@@ -75,9 +90,8 @@ export default function Rooms({ showPremier = false, prices }: { showPremier?: b
         <div className="section-heading">
           <h2 id="rooms-heading">Lựa chọn Hạng phòng dành cho bạn</h2>
           <p>
-            {showPremier
-              ? 'Không gian tối giản, ấm cúng và đủ tiện nghi. Ba dòng phòng tại hai chi nhánh cho mọi nhu cầu lưu trú.'
-              : 'Không gian tối giản, ấm cúng và đủ tiện nghi. Hai dòng phòng cho mọi nhu cầu lưu trú.'}
+            {BRAND_PITCH}{' '}
+            {showPremier ? 'Ba hạng phòng tại hai chi nhánh cho mọi nhu cầu lưu trú.' : 'Hai hạng phòng cho mọi nhu cầu lưu trú.'}
           </p>
         </div>
         <div id="rooms-root" aria-live="polite">

@@ -25,7 +25,7 @@ export default function Hero({ pricesLink = true }: { pricesLink?: boolean }) {
         <p className="hero-tagline">Hotels · Homes · Everything In</p>
         <h1>
           EVERY INN
-          <span className="sr-only"> – Căn hộ mini & Khách sạn tự nhận phòng Phú Nhuận, TP.HCM</span>
+          <span className="sr-only"> – Khách sạn & căn hộ trung tâm Phan Xích Long, sát Quận 1, TP.HCM</span>
         </h1>
         <p className="hero-sub">Một nơi để vừa hòa mình vào nhịp sống Sài Gòn, vừa giữ cho mình một góc bình yên riêng.</p>
         <div className="hero-actions">

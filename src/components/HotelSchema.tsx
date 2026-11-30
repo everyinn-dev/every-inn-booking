@@ -14,7 +14,7 @@ export default function HotelSchema() {
       'Every Inn Cầu Kiệu'
     ],
     description:
-      'Every Inn – Căn hộ mini tối giản, tự nhận phòng 24/7 tại 69/24L1 Nguyễn Công Hoan, Phường Cầu Kiệu (Quận Phú Nhuận cũ), TP.HCM. Gần sân bay Tân Sơn Nhất. Combo 3H, Qua đêm, Phòng ngày từ 288.000đ.',
+      'Every Inn – khách sạn và căn hộ trung tâm, ngay khu Phan Xích Long, sát Quận 1 – Tân Định, đi sân bay chỉ 15 phút. Every Inn Nguyễn Công Hoan: 69/24L1 Nguyễn Công Hoan, Phường Cầu Kiệu (Quận Phú Nhuận cũ), TP.HCM. Tự nhận phòng 24/7. Combo 3H, Qua đêm, Phòng ngày.',
     url: 'https://everyinn.vn/',
     logo: 'https://res.cloudinary.com/everyinn/image/upload/v1788681602/My%20Brand/LOGO_1_wbjveg.png',
     image: [

@@ -19,9 +19,9 @@ export const metadata: Metadata = {
 	alternates: {
 		canonical: "/",
 	},
-	title: "Every Inn | Hotels, Homes and Everything In – Nguyễn Công Hoan, P.Cầu Kiệu (Quận Phú Nhuận cũ), TP.HCM",
-	description: "Every Inn – Căn hộ mini tối giản, tự nhận phòng 24/7 tại 69/24L1 Nguyễn Công Hoan, Phường Cầu Kiệu. Gần sân bay Tân Sơn Nhất. Combo 3H, Qua đêm, Phòng ngày từ 314.000đ. Nhắn tin Instagram đặt ngay.",
-	keywords: "every inn, every inn phú nhuận, homestay Phú Nhuận, khách sạn nguyễn công hoan, thuê phòng nguyễn công hoan, gần sân bay tân sơn nhất, căn hộ ngắn hạn sài gòn, tự nhận phòng 24/7, combo 3h qua đêm phòng ngày, haven signature",
+	title: "Every Inn | Khách sạn & căn hộ trung tâm – Phan Xích Long, sát Quận 1, sân bay 15 phút",
+	description: "Every Inn – khách sạn và căn hộ trung tâm, ngay khu Phan Xích Long, sát Quận 1 – Tân Định, đi sân bay chỉ 15 phút. Every Inn Nguyễn Công Hoan, tự nhận phòng 24/7. Combo 3H, Qua đêm, Phòng ngày.",
+	keywords: "every inn, khách sạn phan xích long, căn hộ phan xích long, khách sạn trung tâm phú nhuận, khách sạn gần quận 1, khách sạn gần tân định, gần sân bay tân sơn nhất, every inn nguyễn công hoan, căn hộ ngắn hạn sài gòn, tự nhận phòng 24/7, combo 3h qua đêm phòng ngày, haven signature",
 	icons: {
 		icon: [
 			{ url: "/favicon.ico" },
@@ -44,7 +44,7 @@ export const metadata: Metadata = {
 	openGraph: {
 		type: "website",
 		title: "Every Inn | Hotels, Homes and Everything In",
-		description: "Căn hộ mini tối giản, tự nhận phòng 24/7. Gần sân bay Tân Sơn Nhất. Combo 3H, Qua đêm, Phòng ngày từ 314.000đ. Nhắn tin Instagram đặt ngay.",
+		description: "Khách sạn và căn hộ trung tâm, ngay khu Phan Xích Long, sát Quận 1 – Tân Định, đi sân bay chỉ 15 phút. Tự nhận phòng 24/7. Combo 3H, Qua đêm, Phòng ngày.",
 		url: "https://everyinn.vn/",
 		images: [
 			{
@@ -59,8 +59,8 @@ export const metadata: Metadata = {
 	},
 	twitter: {
 		card: "summary_large_image",
-		title: "Every Inn | Hotels, Homes and Everything In – Phú Nhuận, TP.HCM",
-		description: "Căn hộ mini tối giản, tự nhận phòng 24/7 tại 69/24L1 Nguyễn Công Hoan. Gần sân bay Tân Sơn Nhất. Giá từ 314.000đ.",
+		title: "Every Inn | Khách sạn & căn hộ trung tâm – Phan Xích Long, TP.HCM",
+		description: "Khách sạn và căn hộ trung tâm, ngay khu Phan Xích Long, sát Quận 1 – Tân Định, đi sân bay chỉ 15 phút. Tự nhận phòng 24/7.",
 		images: ["https://res.cloudinary.com/everyinn/image/upload/c_fill,w_1200,h_630,q_80,f_auto/v1785586726/20_sc3x5z.jpg"],
 	},
 	other: {
