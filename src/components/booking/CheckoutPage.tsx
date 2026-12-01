@@ -450,7 +450,7 @@ function PaymentPanel({ token, session: s, onUpdate, say, onEdit }: { token: str
       </h1>
       {s.priceNotice && s.status === "awaiting_payment" ? (
         // PC-2: Shopee / Grab-style notice — the promotion ended before the transfer, the QR below has the new amount
-        <div className="bk-banner bk-banner-warn" role="status">
+        <div className="bk-banner bk-banner-warn" role="status" style={{ flexDirection: "column", gap: 0 }}>
           <b>⚠️ {s.priceNotice.oldPromotion ? `Ưu đãi “${s.priceNotice.oldPromotion}”` : "Ưu đãi"} {s.priceNotice.reason === "PROMOTION_ENDED" ? "đã hết hiệu lực" : "vừa được cập nhật"}</b>
           <div style={{ marginTop: 4 }}>
             Giá mới <b>{vnd(s.priceNotice.newPayable)}</b> <s className="bk-muted">{vnd(s.priceNotice.oldPayable)}</s>
