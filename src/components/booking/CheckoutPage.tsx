@@ -437,6 +437,16 @@ function PaymentPanel({ token, session: s, onUpdate, say, onEdit }: { token: str
       <h1 className="bk-title" style={{ marginTop: 0 }}>
         {s.status === "underpaid" ? "Chuyển bù phần còn thiếu" : "Chuyển khoản để chốt phòng"}
       </h1>
+      {s.priceNotice && s.status === "awaiting_payment" ? (
+        // PC-2: Shopee / Grab-style notice — the promotion ended before the transfer, the QR below has the new amount
+        <div className="bk-banner bk-banner-warn" role="status">
+          <b>⚠️ {s.priceNotice.oldPromotion ? `Ưu đãi “${s.priceNotice.oldPromotion}”` : "Ưu đãi"} {s.priceNotice.reason === "PROMOTION_ENDED" ? "đã hết hiệu lực" : "vừa được cập nhật"}</b>
+          <div style={{ marginTop: 4 }}>
+            Giá mới <b>{vnd(s.priceNotice.newPayable)}</b> <s className="bk-muted">{vnd(s.priceNotice.oldPayable)}</s>
+            {s.priceNotice.newPromotion && s.priceNotice.newPromotion !== s.priceNotice.oldPromotion ? <> · đã áp “{s.priceNotice.newPromotion}”</> : null}. Mã QR bên dưới đã cập nhật số tiền, nội dung chuyển khoản giữ nguyên.
+          </div>
+        </div>
+      ) : null}
       {s.status === "underpaid" ? <div className="bk-banner bk-banner-warn">Home đã nhận {vnd(s.paidAmount)}, còn thiếu <b>{vnd(s.remaining)}</b>. Bạn quét mã bên dưới để chuyển bù nhé.</div> : null}
       {rejected ? (
         <div className="bk-banner bk-banner-danger">
