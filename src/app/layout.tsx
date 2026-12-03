@@ -4,6 +4,7 @@ import "./globals.css";
 import "./booking.css";
 import "./season-christmas.css"; // SEASON: inert unless <html data-season="christmas">
 import HotelSchema from "../components/HotelSchema";
+import ScrollToTop from "../components/ScrollToTop";
 import SeasonLayer from "../components/season/SeasonLayer"; // SEASON
 import { activeSeason } from "../data/season"; // SEASON
 
@@ -93,6 +94,7 @@ export default function RootLayout({
 				className={`${beVietnamPro.variable} antialiased`}
 			>
 				{children}
+				<ScrollToTop />
 				<SeasonLayer /> {/* SEASON */}
 			</body>
 		</html>

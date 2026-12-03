@@ -328,8 +328,14 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
       )}
 
       <div className="rp-book">
-        <p className="rp-book-title">Nhắn tin đặt phòng</p>
-        <PriceNotes />
+        {stamps.length > 0 ? (
+          <div className="rp-book-promo-cta">
+            <p className="rp-book-promo-lead">Nhắn tin đặt ngay để đặt phòng với ưu đãi!</p>
+            <p className="rp-book-promo-sub">Giá trên là giá niêm yết — nhắn Home để được áp dụng ưu đãi.</p>
+          </div>
+        ) : (
+          <p className="rp-book-title">Nhắn tin đặt phòng</p>
+        )}
         <div className="rp-msg">
           <a className="rp-msg-btn is-ig" href={IG_URL} target="_blank" rel="noopener noreferrer" aria-label="Nhắn Home qua Instagram (mở tab mới)">
             <IgIcon />
@@ -344,6 +350,7 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
             <span>Messenger</span>
           </a>
         </div>
+        <PriceNotes />
         <span className="rp-soon" aria-disabled="true">
           ⚡ Đặt ngay trên web — sắp ra mắt
         </span>
