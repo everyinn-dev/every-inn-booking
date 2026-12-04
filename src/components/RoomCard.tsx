@@ -3,18 +3,19 @@
 import React, { useState, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { RoomInfo } from '../data/rooms';
-import { getCheapestPrice, getEffectivePrices, fmtVND } from '../data/pricing';
+import { getCheapestPrice, fmtVND } from '../data/pricing';
 import { AreaIcon, GuestsIcon, FloorIcon } from './Icons';
 
 interface RoomCardProps {
   room: RoomInfo;
   /** RP-4: this room's cheapest list price from Booking Core (ROOM_PRICING_ENABLED); else the static class price */
   fromPrice?: number;
+  /** PC-3: the promotion sticker from Booking Core ("-15%"); absent = none */
+  badge?: string;
 }
 
-export default function RoomCard({ room, fromPrice }: RoomCardProps) {
+export default function RoomCard({ room, fromPrice, badge }: RoomCardProps) {
   const cheapest = fromPrice ?? getCheapestPrice(room.priceClass);
-  const { isSale, badgeText } = getEffectivePrices(room.priceClass);
 
   const images = room.images.gallery?.length ? room.images.gallery : [room.images.thumbnail];
   const total = images.length;
@@ -151,7 +152,7 @@ export default function RoomCard({ room, fromPrice }: RoomCardProps) {
         </div>
 
         <span className="room-badge">Tầng {room.floor}</span>
-        {isSale && <span className="room-sale-badge">{badgeText}</span>}
+        {badge && <span className="room-sale-badge">{badge}</span>}
 
         {total > 1 && (
           <>

@@ -260,7 +260,7 @@ export default async function RoomDetailPage({
                 style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}
               >
                 {relatedRooms.map((relRoom) => (
-                  <RoomCard key={relRoom.id} room={relRoom} fromPrice={roomFrom(relRoom)} />
+                  <RoomCard key={relRoom.id} room={relRoom} fromPrice={roomFrom(relRoom)} badge={findRoomPrice(pricingCtx, relRoom)?.badge ?? undefined} />
                 ))}
               </div>
             </div>

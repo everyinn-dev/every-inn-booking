@@ -2,7 +2,6 @@ import React from 'react';
 import Link from 'next/link';
 import PremierGallery from './PremierGallery';
 import { PremierIcon } from './PremierIcons';
-import PromoFlash from './PromoFlash';
 import { getCheapestPrice, fmtVND } from '../data/pricing';
 import type { PremierRoom } from '../data/premierRooms';
 
@@ -12,14 +11,15 @@ import type { PremierRoom } from '../data/premierRooms';
  * The whole card opens the studio: the photo is its own link (so swiping still works) and the title link stretches
  * over the text area (`.pre-card-link::after`).
  */
-export default function PremierRoomCard({ room, priority = false, fromPrice }: { room: PremierRoom; priority?: boolean; fromPrice?: number }) {
+export default function PremierRoomCard({ room, priority = false, fromPrice, badge }: { room: PremierRoom; priority?: boolean; fromPrice?: number; badge?: string }) {
   const href = `/premier/${room.slug}`;
   return (
     <article className="pre-card" aria-label={room.name}>
       <div className="pre-card-media">
         <PremierGallery photos={room.photos} alt={room.name} variant="card" href={href} priority={priority} />
         <span className="pre-card-tag">Tầng {room.floor}</span>
-        <PromoFlash priceClass="premier" />
+        {/* PC-3: sticker from Booking Core's public promotions */}
+        {badge && <span className="room-sale-badge">{badge}</span>}
       </div>
       <div className="pre-card-body">
         <div className="pre-card-title">

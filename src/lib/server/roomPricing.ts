@@ -6,7 +6,7 @@
  *  - promotions: Core's PUBLIC promotions that may apply to this room (Core decides the final discount per stay).
  * Never throws: a Core outage must not break a marketing page.
  */
-import type { PublicPromotion, RoomClass, Storefront } from "@/shared/booking-kit/types";
+import type { PublicPromotion, RoomClass, Storefront, StorefrontCampaign } from "@/shared/booking-kit/types";
 import { bffEnv, branch2Enabled } from "./bff";
 import { gateStorefront, isBranch2Room } from "./branches";
 import { storefront } from "./storefront";
@@ -25,6 +25,8 @@ export interface RoomPriceInfo {
   promos: PublicPromotion[];
   /** cheapest list price of the three plans (cards: "Từ …") */
   from: number | null;
+  /** PC-3: the room card sticker ("-15%") from Core's public promotions running today; null = none */
+  badge: string | null;
 }
 
 export interface RoomPricingContext {
@@ -35,6 +37,34 @@ export interface RoomPricingContext {
   bookingWindow: Storefront["bookingWindow"];
   /** RP-6/7: Core discounts only the nights a promotion covers (storefront.promoNightly; absent = false) */
   promoNightly: boolean;
+  /** PC-3: promotion cards (Admin "Chiến dịch" shown on the landing), in display order */
+  campaigns: StorefrontCampaign[];
+}
+
+/**
+ * PC-3: the sticker on a room card — the best public promotion this room can get for a stay starting TODAY (VN):
+ * running today, on today's weekday, not excluded today for every booking type, inside its booking window.
+ * Biggest percentage first ("-15%"), else the biggest amount ("-100K"). Core still decides the exact discount.
+ */
+export function promoBadge(promos: readonly PublicPromotion[], today: string): string | null {
+  const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const running = promos.filter((p) => {
+    if (p.startDate && p.startDate > today) return false;
+    if (p.endDate && p.endDate < today) return false;
+    if (p.bookingWindowStart && today < p.bookingWindowStart) return false;
+    if (p.bookingWindowEnd && today > p.bookingWindowEnd) return false;
+    if ((p.blackoutDates ?? []).includes(today)) return false;
+    const days = p.applicableDaysOfWeek ?? [];
+    if (days.length > 0 && !days.includes(dow)) return false;
+    const types = (p.applicableBookingTypes ?? []).length ? p.applicableBookingTypes! : ["hourly", "overnight", "dayuse"];
+    const excluded = (p.exclusionRules ?? []).filter((r) => r.days.includes(dow));
+    return types.some((t) => !excluded.some((r) => r.bookingTypes.length === 0 || r.bookingTypes.includes(t)));
+  });
+  const pct = running.filter((p) => p.discountType === "percentage").sort((a, b) => b.discountValue - a.discountValue)[0];
+  if (pct) return `-${pct.discountValue}%`;
+  const amt = running.filter((p) => p.discountType === "fixed_amount").sort((a, b) => b.discountValue - a.discountValue)[0];
+  if (!amt) return null;
+  return amt.discountValue % 1000 === 0 && amt.discountValue < 1_000_000 ? `-${amt.discountValue / 1000}K` : `-${amt.discountValue.toLocaleString("vi-VN")}đ`;
 }
 
 /** Landing room → Core room id: Premier pages already use the Core id; Haven/Signature match by room number. */
@@ -74,9 +104,11 @@ export function buildRoomPricing(raw: Storefront, branch2On: boolean): RoomPrici
       extraGuest: sf.extraGuest.roomClasses.includes(room.roomClass) ? { standardGuests: sf.extraGuest.standardGuests, feePerGuest: sf.extraGuest.feePerGuest } : null,
       promos: promosForRoom(sf.publicPromotions ?? [], room, sf.bookingWindow.today),
       from: values.length ? Math.min(...values) : null,
+      badge: null,
     };
+    rooms[room.id]!.badge = promoBadge(rooms[room.id]!.promos, sf.bookingWindow.today);
   }
-  return { rooms, hourly: sf.hourly, overnight: sf.overnight, dayuse: sf.dayuse, bookingWindow: sf.bookingWindow, promoNightly: sf.promoNightly?.enabled === true };
+  return { rooms, hourly: sf.hourly, overnight: sf.overnight, dayuse: sf.dayuse, bookingWindow: sf.bookingWindow, promoNightly: sf.promoNightly?.enabled === true, campaigns: sf.campaigns ?? [] };
 }
 
 /** The Core prices of a landing room (Premier: same id; Haven/Signature: same room number). */
