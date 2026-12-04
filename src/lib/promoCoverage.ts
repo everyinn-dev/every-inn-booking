@@ -7,8 +7,9 @@
  *  - overnight → the NIGHT date (criteria.date; a 00:00 shift still belongs to the previous night's date);
  *  - dayuse    → every date from check-in to check-out − 1 (N nights).
  * Day of week (0 = Sun … 6 = Sat):
- *  - hourly / overnight → the weekday of the check-in INSTANT (24h–12h shift → the next calendar day's weekday);
- *  - dayuse with promoNightly on → each night's own weekday; off → the check-in weekday decides the whole stay.
+ *  - hourly → the check-in date's weekday; overnight → the NIGHT's weekday (NW-1: the 24h–12h shift of Friday,
+ *    checked in at 00:00 Saturday, is a Friday — as Booking Core judges it);
+ *  - dayuse with promoNightly on → each night's own weekday; off → the first night's weekday decides the whole stay.
  * promoNightly on + several nights: a night qualifies when it is inside startDate…endDate, on an allowed weekday and
  * not a blackout date; ≥ 1 qualifying night → 'partial' (or 'all' when every night qualifies).
  * Otherwise (promoNightly off, or one night): the first night decides start/end, any blackout night voids the stay
@@ -18,7 +19,7 @@
  * Rooms / classes are already filtered (promosForRoom). minOrderAmount and holidays are not known here (terms only).
  */
 import type { PublicPromotion } from "../shared/booking-kit/types";
-import { addDays, vnDate } from "../shared/booking-kit/stay";
+import { addDays } from "../shared/booking-kit/stay";
 
 export type CoverageState = "all" | "partial" | "none";
 
@@ -81,8 +82,8 @@ export function promoCoverage(promo: PublicPromotion, stay: CoverageStay): Cover
   // first night decides
   if (!inRange(nights[0]!)) return none;
   if (nights.some((n) => blackout.has(n))) return none;
-  const inMs = typeof stay.checkinAt === "number" ? stay.checkinAt : Date.parse(stay.checkinAt);
-  const checkinDow = stay.kind === "dayuse" && stay.promoNightly ? weekday(nights[0]!) : weekday(vnDate(inMs));
-  if (!dayOk(checkinDow) || excluded(checkinDow)) return none;
+  // NW-1: the first NIGHT's weekday (hourly/dayuse: the check-in date; overnight: the night date, even for a 00:00 shift)
+  const nightDow = weekday(nights[0]!);
+  if (!dayOk(nightDow) || excluded(nightDow)) return none;
   return { state: "all", nights, qualifying: [...nights] };
 }

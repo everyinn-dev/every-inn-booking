@@ -71,12 +71,20 @@ describe("promoCoverage", () => {
     assert.equal(promoCoverage(midweek, dayuse("2026-12-05", "2026-12-07")).state, "none");
   });
 
-  it("overnight 24h–12h: the weekday of the check-in instant (next calendar day), the night date for start/end", () => {
-    // night of Thu 12-03: 22h starts Thu → allowed on Thu; 24h starts Fri 00:00 → Thu-only promo does not apply
+  it("NW-1 overnight 24h–12h: the NIGHT's weekday and date (owner 2026-12-05, same as Booking Core)", () => {
+    // night of Thu 12-03: both the 22h and the 24h (Fri 00:00) shifts are Thursday night
     const thuOnly = promo({ applicableDaysOfWeek: [4] });
     assert.equal(promoCoverage(thuOnly, overnight("2026-12-03", "22-10")).state, "all");
-    assert.equal(promoCoverage(thuOnly, overnight("2026-12-03", "24-12")).state, "none");
-    assert.equal(promoCoverage(promo({ applicableDaysOfWeek: [5] }), overnight("2026-12-03", "24-12")).state, "all");
+    assert.equal(promoCoverage(thuOnly, overnight("2026-12-03", "24-12")).state, "all");
+    assert.equal(promoCoverage(promo({ applicableDaysOfWeek: [5] }), overnight("2026-12-03", "24-12")).state, "none");
+    // Friday-night promotion → Friday's 24h shift (Sat 00:00) gets it
+    assert.equal(promoCoverage(promo({ applicableDaysOfWeek: [5] }), overnight("2026-12-04", "24-12")).state, "all");
+    // Sun–Fri promotion → Saturday's 24h shift (Sun 00:00) does not
+    assert.equal(promoCoverage(promo({ applicableDaysOfWeek: [0, 1, 2, 3, 4, 5] }), overnight("2026-12-05", "24-12")).state, "none");
+    // T7 × Qua đêm excluded → Saturday night 24h excluded, Friday night 24h not
+    const exSat = promo({ exclusionRules: [{ days: [6], bookingTypes: ["overnight"] }] });
+    assert.equal(promoCoverage(exSat, overnight("2026-12-05", "24-12")).state, "none");
+    assert.equal(promoCoverage(exSat, overnight("2026-12-04", "24-12")).state, "all");
     // still the night of 12-03 for the date range (ends 12-03)
     const c = promoCoverage(promo({ endDate: "2026-12-03" }), overnight("2026-12-03", "24-12"));
     assert.equal(c.state, "all");
