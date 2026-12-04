@@ -34,6 +34,9 @@ export default function PromoShowcase({ campaigns, section = false }: { campaign
   const [open, setOpen] = useState<{ c: StorefrontCampaign; trigger: HTMLElement | null } | null>(null);
   const close = useCallback(() => setOpen(null), []);
 
+  // a campaign whose stays start later (e.g. Tết) says "từ 01/01" instead of counting down (VN date)
+  const vnToday = now ? new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10) : null;
+  const upcoming = (c: StorefrontCampaign) => !!(c.startDate && vnToday && c.startDate > vnToday);
   const live = campaigns.filter((c) => c.promotions.length > 0 && (!now || !c.endDate || now <= endOf(c.endDate)));
   if (live.length === 0) return null;
 
@@ -58,12 +61,21 @@ export default function PromoShowcase({ campaigns, section = false }: { campaign
                   {l}
                 </p>
               ))}
-              {c.endDate && (
+              {(c.endDate || upcoming(c)) && (
                 <p className="promo-valid">
                   <span>
-                    đến hết <strong>{fmtDM(c.endDate)}</strong>
+                    {upcoming(c) && (
+                      <>
+                        từ <strong>{fmtDM(c.startDate!)}</strong>{' '}
+                      </>
+                    )}
+                    {c.endDate && (
+                      <>
+                        đến hết <strong>{fmtDM(c.endDate)}</strong>
+                      </>
+                    )}
                   </span>
-                  <Countdown n={daysLeft(c.endDate, now)} />
+                  {upcoming(c) ? <span className="promo-left">Sắp diễn ra</span> : <Countdown n={daysLeft(c.endDate, now)} />}
                 </p>
               )}
               <button type="button" className="promo-more" aria-haspopup="dialog" onClick={(e) => setOpen({ c, trigger: e.currentTarget })}>
