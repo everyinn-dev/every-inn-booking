@@ -46,7 +46,7 @@ describe("storefront → cards", () => {
   it("no static promotion is advertised any more", () => {
     const show = src("../src/components/PromoShowcase.tsx");
     assert.doesNotMatch(show, /PRICE_MANAGER|data\/pricing/);
-    for (const k of ["c.title", "c.lines", "c.headline", "CampaignTermsDialog", "Xem điều khoản"]) assert.ok(show.includes(k), k);
+    for (const k of ["c.title", "c.lines", "c.headline", "CampaignTermsDialog", "Xem điều khoản", "Sắp diễn ra", "fmtDM(c.startDate!)"]) assert.ok(show.includes(k), k);
     const dialog = src("../src/components/PromoDetailDialog.tsx");
     for (const k of ["campaign.promotions.map", "p.terms.map", "campaign.generalTerms.map"]) assert.ok(dialog.includes(k), k);
     for (const rel of ["../src/components/RoomCard.tsx", "../src/components/PremierRoomCard.tsx"]) assert.doesNotMatch(src(rel), /getEffectivePrices|PromoFlash/, rel);
