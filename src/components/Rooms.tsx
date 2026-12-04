@@ -14,6 +14,8 @@ const CLASS_META: Record<string, { tagline: string; badge: string | null }> = {
 
 /** RP-4: landing room id → its cheapest list price from Booking Core (absent = static class price). */
 type FromPrices = Record<string, number>;
+/** PC-3: landing room id → its promotion sticker from Booking Core ("-15%"); absent = none */
+type Badges = Record<string, string>;
 
 /** Which branch a class lives at — one quiet line under the class name. */
 function BranchNote({ branch }: { branch: BranchInfo }) {
@@ -27,7 +29,7 @@ function BranchNote({ branch }: { branch: BranchInfo }) {
   );
 }
 
-function ClassBlock({ className, prices }: { className: string; prices?: FromPrices }) {
+function ClassBlock({ className, prices, badges }: { className: string; prices?: FromPrices; badges?: Badges }) {
   const rooms = getRoomsByClass(className);
   const meta = CLASS_META[className] ?? { tagline: '', badge: null };
   return (
@@ -44,7 +46,7 @@ function ClassBlock({ className, prices }: { className: string; prices?: FromPri
       </div>
       <div className="room-grid">
         {rooms.map((room) => (
-          <RoomCard key={room.id} room={room} fromPrice={prices?.[room.id]} />
+          <RoomCard key={room.id} room={room} fromPrice={prices?.[room.id]} badge={badges?.[room.id]} />
         ))}
       </div>
     </div>
@@ -55,7 +57,7 @@ function ClassBlock({ className, prices }: { className: string; prices?: FromPri
  * Premier (Every Inn Cầm Bá Thước): one intro card — name, branch, a short line and the three highlight tiles —
  * then the day-stay perk, the landscape studio cards S00–S03 and what every studio has.
  */
-function PremierBlock({ prices }: { prices?: FromPrices }) {
+function PremierBlock({ prices, badges }: { prices?: FromPrices; badges?: Badges }) {
   return (
     <div className="room-class-block" id="class-premier">
       <div className="pre-intro">
@@ -72,7 +74,7 @@ function PremierBlock({ prices }: { prices?: FromPrices }) {
       <PremierPerk />
       <div className="pre-grid">
         {PREMIER_ROOMS.map((room, i) => (
-          <PremierRoomCard key={room.id} room={room} priority={i === 0} fromPrice={prices?.[room.id]} />
+          <PremierRoomCard key={room.id} room={room} priority={i === 0} fromPrice={prices?.[room.id]} badge={badges?.[room.id]} />
         ))}
       </div>
       <div className="pre-common">
@@ -83,7 +85,7 @@ function PremierBlock({ prices }: { prices?: FromPrices }) {
   );
 }
 
-export default function Rooms({ showPremier = false, prices }: { showPremier?: boolean; prices?: FromPrices }) {
+export default function Rooms({ showPremier = false, prices, badges }: { showPremier?: boolean; prices?: FromPrices; badges?: Badges }) {
   return (
     <section id="rooms" className="room-classes" aria-labelledby="rooms-heading">
       <div className="container">
@@ -95,9 +97,9 @@ export default function Rooms({ showPremier = false, prices }: { showPremier?: b
           </p>
         </div>
         <div id="rooms-root" aria-live="polite">
-          {showPremier && <PremierBlock prices={prices} />}
+          {showPremier && <PremierBlock prices={prices} badges={badges} />}
           {ROOM_CLASSES.map((cls) => (
-            <ClassBlock key={cls} className={cls} prices={prices} />
+            <ClassBlock key={cls} className={cls} prices={prices} badges={badges} />
           ))}
         </div>
       </div>

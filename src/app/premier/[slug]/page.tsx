@@ -137,7 +137,7 @@ export default async function PremierRoomPage({ params }: { params: Promise<{ sl
               <h2>Phòng Premier khác</h2>
               <div className="pre-grid">
                 {others.map((r) => (
-                  <PremierRoomCard key={r.id} room={r} fromPrice={findRoomPrice(pricingCtx, r)?.from ?? undefined} />
+                  <PremierRoomCard key={r.id} room={r} fromPrice={findRoomPrice(pricingCtx, r)?.from ?? undefined} badge={findRoomPrice(pricingCtx, r)?.badge ?? undefined} />
                 ))}
               </div>
             </div>

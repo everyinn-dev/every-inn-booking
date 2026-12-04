@@ -46,7 +46,7 @@ describe("RP-4 flag", () => {
   it("flag off keeps today's pages: home renders the price table, room pages the static widget", () => {
     const home = readFileSync(resolve("../src/app/page.tsx"), "utf8");
     assert.match(home, /roomPricingEnabled\(\)/);
-    assert.match(home, /\{!roomPricingOn && <Pricing showPremier=\{branch2On\} \/>\}/);
+    assert.match(home, /\{!roomPricingOn && <Pricing showPremier=\{branch2On\} campaigns=\{campaigns\} \/>\}/);
     for (const rel of ["../src/app/room/[id]/page.tsx", "../src/app/premier/[slug]/page.tsx"]) {
       const src = readFileSync(resolve(rel), "utf8");
       assert.match(src, /roomPricingOn \? await loadRoomPricing\(\) : null/, rel);
