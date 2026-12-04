@@ -4,6 +4,7 @@ import { PRICE_MANAGER, EXTRA_HOUR_FEE, getEffectivePrices, getDayName, fmtVND, 
 import { IgIcon } from './Icons';
 import CheckinDatePicker from './CheckinDatePicker';
 import PromoShowcase from './PromoShowcase';
+import type { StorefrontCampaign } from '@/shared/booking-kit/types';
 import PriceNotes from './PriceNotes';
 
 const IG_URL = 'https://www.instagram.com/everyinn.home/';
@@ -97,7 +98,7 @@ function PriceRow({ classKey, className, date }: { classKey: 'haven' | 'signatur
 }
 
 /** `showPremier` = BRANCH2_ENABLED (server flag, MP-4): the Premier row is not rendered at all when off. */
-export default function Pricing({ showPremier = false }: { showPremier?: boolean }) {
+export default function Pricing({ showPremier = false, campaigns = [] }: { showPremier?: boolean; campaigns?: StorefrontCampaign[] }) {
   const [date, setDate] = useState<Date>(() => new Date());
   const { specialDeal } = PRICE_MANAGER;
 
@@ -109,7 +110,8 @@ export default function Pricing({ showPremier = false }: { showPremier?: boolean
           <p>Chọn ngày để xem giá áp dụng — tự động cập nhật ưu đãi theo ngày.</p>
         </div>
 
-        <PromoShowcase showPremier={showPremier} />
+        {/* PC-3: promotion cards from Booking Core (this legacy table only renders with ROOM_PRICING_ENABLED=false) */}
+        <PromoShowcase campaigns={campaigns} />
 
         <div id="price-calculator" aria-live="polite">
           <div className="pc-top">

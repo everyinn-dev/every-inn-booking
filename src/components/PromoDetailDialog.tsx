@@ -6,7 +6,7 @@
  */
 import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import type { PublicPromotion } from '@/shared/booking-kit/types';
+import type { PublicPromotion, StorefrontCampaign } from '@/shared/booking-kit/types';
 import { KIND_LABEL, vnd } from '@/shared/booking-kit/format';
 
 const DOW_ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -40,7 +40,8 @@ function terms(p: PublicPromotion): { label: string; value: string }[] {
   return rows;
 }
 
-export default function PromoDetailDialog({ promo, onClose, returnFocus }: { promo: PublicPromotion; onClose: () => void; returnFocus?: HTMLElement | null }) {
+/** The dialog shell (centred on desktop, bottom sheet on phones), shared by a promotion's and a campaign's terms. */
+function TermsSheet({ off, title, onClose, returnFocus, children }: { off?: string | null; title: string; onClose: () => void; returnFocus?: HTMLElement | null; children: React.ReactNode }) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
@@ -82,41 +83,82 @@ export default function PromoDetailDialog({ promo, onClose, returnFocus }: { pro
     };
   }, [returnFocus]);
 
-  const rows = terms(promo);
-  const cap = promo.discountType === 'percentage' && typeof promo.maxDiscountAmount === 'number' && promo.maxDiscountAmount > 0 ? promo.maxDiscountAmount : null;
-
   return createPortal(
     <div className="pd-wrap" onClick={onClose}>
       <div ref={dialogRef} className="pd-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={(e) => e.stopPropagation()}>
         <div className="pd-head">
           <span className="pd-grip" aria-hidden="true" />
-          <span className="pd-off">{discountText(promo)}</span>
-          <h2 id={titleId}>{promo.name}</h2>
+          {off && <span className="pd-off">{off}</span>}
+          <h2 id={titleId}>{title}</h2>
           <button ref={closeRef} type="button" className="pd-close" onClick={onClose} aria-label="Đóng">
             ✕
           </button>
         </div>
-        <div className="pd-body">
-          <p className="pd-discount">
-            {promo.discountType === 'percentage' ? `Giảm ${promo.discountValue}%` : `Giảm ${vnd(promo.discountValue)}`}
-            {cap !== null && <span> · giảm tối đa {vnd(cap)}</span>}
-          </p>
-          {promo.description && <p className="pd-desc">{promo.description}</p>}
-          {rows.length > 0 && (
-            <dl className="pd-terms">
-              {rows.map((r) => (
-                <div key={r.label}>
-                  <dt>{r.label}</dt>
-                  <dd>{r.value}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-          {promo.isStackableWithHoliday === false && <p className="pd-flag">Không áp dụng cùng phụ thu ngày lễ</p>}
-          <p className="pd-foot">Ưu đãi được xác nhận khi Home báo giá chính xác.</p>
-        </div>
+        <div className="pd-body">{children}</div>
       </div>
     </div>,
     document.body,
+  );
+}
+
+export default function PromoDetailDialog({ promo, onClose, returnFocus }: { promo: PublicPromotion; onClose: () => void; returnFocus?: HTMLElement | null }) {
+  const rows = terms(promo);
+  const cap = promo.discountType === 'percentage' && typeof promo.maxDiscountAmount === 'number' && promo.maxDiscountAmount > 0 ? promo.maxDiscountAmount : null;
+  return (
+    <TermsSheet off={discountText(promo)} title={promo.name} onClose={onClose} returnFocus={returnFocus}>
+      <p className="pd-discount">
+        {promo.discountType === 'percentage' ? `Giảm ${promo.discountValue}%` : `Giảm ${vnd(promo.discountValue)}`}
+        {cap !== null && <span> · giảm tối đa {vnd(cap)}</span>}
+      </p>
+      {promo.description && <p className="pd-desc">{promo.description}</p>}
+      {rows.length > 0 && (
+        <dl className="pd-terms">
+          {rows.map((r) => (
+            <div key={r.label}>
+              <dt>{r.label}</dt>
+              <dd>{r.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {promo.isStackableWithHoliday === false && <p className="pd-flag">Không áp dụng cùng phụ thu ngày lễ</p>}
+      <p className="pd-foot">Ưu đãi được xác nhận khi Home báo giá chính xác.</p>
+    </TermsSheet>
+  );
+}
+
+/**
+ * PC-3: the terms of a campaign card ("Xem điều khoản"). Every line comes from Booking Core, generated from the
+ * campaign's promotions — the landing adds nothing of its own, so the terms always match what Core charges.
+ */
+export function CampaignTermsDialog({ campaign, onClose, returnFocus }: { campaign: StorefrontCampaign; onClose: () => void; returnFocus?: HTMLElement | null }) {
+  return (
+    <TermsSheet off={campaign.headline?.text ?? null} title={campaign.title} onClose={onClose} returnFocus={returnFocus}>
+      {campaign.lines.map((l) => (
+        <p key={l} className="pd-discount">
+          {l}
+        </p>
+      ))}
+      {campaign.promotions.map((p) => (
+        <section key={p.id} className="pd-promo">
+          <h3>
+            {p.name} <span>· {p.discountText}</span>
+          </h3>
+          <ul>
+            {p.terms.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {campaign.generalTerms.length > 0 && (
+        <ul className="pd-general">
+          {campaign.generalTerms.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
+      )}
+      <p className="pd-foot">Giá cuối cùng do hệ thống tính khi đặt phòng hoặc khi Home báo giá.</p>
+    </TermsSheet>
   );
 }

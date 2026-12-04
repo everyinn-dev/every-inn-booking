@@ -20,10 +20,14 @@ export default async function Home() {
   // RP-4: room cards show each room's own "Từ …" from Booking Core; the price table below is not rendered
   const pricingCtx = roomPricingOn ? await loadRoomPricing() : null;
   const fromPrices: Record<string, number> = {};
+  // PC-3: the "-15%" sticker of each card comes from Core's public promotions (none when Core is unreachable)
+  const badges: Record<string, string> = {};
   for (const r of [...ROOMS, ...(branch2On ? PREMIER_ROOMS : [])]) {
-    const from = findRoomPrice(pricingCtx, r)?.from;
-    if (from) fromPrices[r.id] = from;
+    const info = findRoomPrice(pricingCtx, r);
+    if (info?.from) fromPrices[r.id] = info.from;
+    if (info?.badge) badges[r.id] = info.badge;
   }
+  const campaigns = pricingCtx?.campaigns ?? [];
   return (
     <>
       <Header showSelfBooking={bookingOn} pricesLink={!roomPricingOn} />
@@ -31,16 +35,16 @@ export default async function Home() {
       {/* LSB-4: omitted completely when WEB_BOOKING_ENABLED=false so prod guests see no self-booking UI */}
       {bookingOn && <HomeBooking />}
       {/* Season promo cards: inside the price table when it is shown, else in their own strip above the rooms */}
-      {roomPricingOn && <PromoShowcase section showPremier={branch2On} />}
+      {roomPricingOn && <PromoShowcase section campaigns={campaigns} />}
       {/* MP-4: Premier / Cầm Bá Thước only when BRANCH2_ENABLED=true */}
-      <Rooms showPremier={branch2On} prices={roomPricingOn ? fromPrices : undefined} />
+      <Rooms showPremier={branch2On} prices={roomPricingOn ? fromPrices : undefined} badges={badges} />
       {/* Loyalty lookup (hạng thành viên & tem): shown only when LOYALTY_ENABLED=true (dev).
           Omitted completely when false (prod) — set LOYALTY_ENABLED="true" in wrangler.jsonc to bring it back. */}
       {loyaltyOn && <LoyaltyLookup comingSoon={false} />}
       <GoogleReviews />
       <Location showBranch2={branch2On} />
       {/* RP-4: with ROOM_PRICING_ENABLED each room page shows its own price; the table stays for prod (flag off) */}
-      {!roomPricingOn && <Pricing showPremier={branch2On} />}
+      {!roomPricingOn && <Pricing showPremier={branch2On} campaigns={campaigns} />}
       <Footer showSelfBooking={bookingOn} showBranch2={branch2On} />
     </>
   );

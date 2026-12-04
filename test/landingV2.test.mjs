@@ -26,11 +26,11 @@ test('Premier gets the landing promo on the same days as Haven / Signature', () 
   assert.equal(getEffectivePrices('premier', new Date('2026-12-06T12:00:00+07:00')).prices.combo3h, 409_000); // Sunday: no combo discount
 });
 
-test('home renders the promo strip when the price table is hidden; Premier cards flash the badge', () => {
+test('home renders the promo strip (Core campaigns) when the price table is hidden; card badges come from Core', () => {
   const home = src('src/app/page.tsx');
-  assert.match(home, /roomPricingOn && <PromoShowcase section showPremier=\{branch2On\} \/>/);
-  assert.match(src('src/components/PremierRoomCard.tsx'), /<PromoFlash priceClass="premier" \/>/);
-  assert.match(src('src/components/RoomCard.tsx'), /room-sale-badge/);
+  assert.match(home, /roomPricingOn && <PromoShowcase section campaigns=\{campaigns\} \/>/);
+  assert.match(src('src/components/PremierRoomCard.tsx'), /\{badge && <span className="room-sale-badge">\{badge\}<\/span>\}/);
+  assert.match(src('src/components/RoomCard.tsx'), /\{badge && <span className="room-sale-badge">\{badge\}<\/span>\}/);
 });
 
 test('branches: names, maps and the brand pitch', () => {

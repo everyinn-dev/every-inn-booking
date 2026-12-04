@@ -119,7 +119,7 @@ describe("production gating invariants", () => {
     const home = readFileSync(resolve("../src/app/page.tsx"), "utf8");
     assert.match(home, /branch2Enabled\(\)/);
     assert.match(home, /<Rooms showPremier=\{branch2On\}[^>]*\/>/);
-    assert.match(home, /<Pricing showPremier=\{branch2On\} \/>/);
+    assert.match(home, /<Pricing showPremier=\{branch2On\} campaigns=\{campaigns\} \/>/);
     const rooms = readFileSync(resolve("../src/components/Rooms.tsx"), "utf8");
     assert.match(rooms, /showPremier = false/);
     assert.match(rooms, /\{showPremier && <PremierBlock[^>]*\/>\}/);
