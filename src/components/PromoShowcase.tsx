@@ -27,7 +27,8 @@ function Countdown({ n }: { n: number | null }) {
   return <span className={`promo-left ${n <= 7 ? 'is-urgent' : ''}`}>{n === 1 ? 'Hôm nay là ngày cuối' : `Còn ${n} ngày`}</span>;
 }
 
-export default function PromoShowcase({ campaigns, section = false }: { campaigns: StorefrontCampaign[]; section?: boolean }) {
+/** `webBooking`: guests can book on the web (WEB_BOOKING_ENABLED) — otherwise only the Home's quote applies promotions. */
+export default function PromoShowcase({ campaigns, section = false, webBooking = false }: { campaigns: StorefrontCampaign[]; section?: boolean; webBooking?: boolean }) {
   // Computed after mount so server HTML and first client render match (no hydration mismatch).
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => setNow(new Date()), []);
@@ -95,7 +96,9 @@ export default function PromoShowcase({ campaigns, section = false }: { campaign
       <div className="container">
         <h2 id="promo-strip-heading" className="promo-strip-title">Ưu đãi đang diễn ra</h2>
         {cards}
-        <p className="promo-strip-note">Ưu đãi được hệ thống tự áp dụng khi đặt phòng hoặc khi Home báo giá.</p>
+        <p className="promo-strip-note">
+          {webBooking ? 'Ưu đãi được hệ thống tự áp dụng khi đặt phòng hoặc khi Home báo giá.' : 'Ưu đãi được áp dụng khi Home báo giá qua tin nhắn.'}
+        </p>
       </div>
     </section>
   );

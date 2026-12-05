@@ -35,7 +35,7 @@ export default async function Home() {
       {/* LSB-4: omitted completely when WEB_BOOKING_ENABLED=false so prod guests see no self-booking UI */}
       {bookingOn && <HomeBooking />}
       {/* Season promo cards: inside the price table when it is shown, else in their own strip above the rooms */}
-      {roomPricingOn && <PromoShowcase section campaigns={campaigns} />}
+      {roomPricingOn && <PromoShowcase section campaigns={campaigns} webBooking={bookingOn} />}
       {/* MP-4: Premier / Cầm Bá Thước only when BRANCH2_ENABLED=true */}
       <Rooms showPremier={branch2On} prices={roomPricingOn ? fromPrices : undefined} badges={badges} />
       {/* Loyalty lookup (hạng thành viên & tem): shown only when LOYALTY_ENABLED=true (dev).
