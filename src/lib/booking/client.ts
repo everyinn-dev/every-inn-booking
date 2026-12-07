@@ -109,21 +109,50 @@ async function svgTextToPngBlob(svgText: string): Promise<Blob | null> {
   return null;
 }
 
-export async function downloadQrImage(url: string, filename: string): Promise<boolean> {
+/** Fetch the img.vietqr.io QR (CORS-enabled .svg) and render it to a PNG blob; null when that is not possible. */
+export async function prepareQrPng(url: string): Promise<Blob | null> {
   try {
     const fetchUrl = url.includes("img.vietqr.io/") ? url.replace(/\.(png|jpg|jpeg)(?=\?|$)/i, ".svg") : url;
     const res = await fetch(fetchUrl, { mode: "cors", credentials: "omit" });
-    if (!res.ok) return false;
+    if (!res.ok) return null;
     const ct = (res.headers.get("content-type") ?? "").toLowerCase();
-    let pngBlob: Blob | null = null;
-    if (ct.includes("svg")) {
-      pngBlob = await svgTextToPngBlob(await res.text());
-    } else {
-      const b = await res.blob();
-      pngBlob = b.type === "image/png" ? b : new Blob([b], { type: "image/png" });
+    if (ct.includes("svg")) return await svgTextToPngBlob(await res.text());
+    const b = await res.blob();
+    return b.type === "image/png" ? b : new Blob([b], { type: "image/png" });
+  } catch {
+    return null;
+  }
+}
+
+/** Phones/tablets: the share sheet is the only way a web page can put an image into Photos (iOS "Lưu hình ảnh"). */
+export function prefersShareSheet(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const touch = (navigator.maxTouchPoints ?? 0) > 0;
+  return touch && /iPhone|iPad|iPod|Android|Macintosh/i.test(navigator.userAgent);
+}
+
+export type QrSaveResult = "shared" | "downloaded" | "cancelled" | "failed";
+
+/**
+ * Save a ready PNG: on a phone, open the share sheet (→ "Lưu hình ảnh" puts it in Photos, so the bank app's
+ * "Quét QR → chọn ảnh" finds it); elsewhere, a normal download. Call it straight from the tap handler with an
+ * already-prepared blob — iOS only opens the share sheet while the tap is still "fresh".
+ */
+export async function saveQrPng(png: Blob, filename: string): Promise<QrSaveResult> {
+  try {
+    if (prefersShareSheet() && typeof File !== "undefined" && typeof navigator.share === "function") {
+      const file = new File([png], filename, { type: "image/png" });
+      if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file] });
+          return "shared";
+        } catch (err) {
+          if (err instanceof DOMException && err.name === "AbortError") return "cancelled";
+          // NotAllowedError (tap no longer fresh) / unsupported → fall through to a download
+        }
+      }
     }
-    if (!pngBlob) return false;
-    const objectUrl = URL.createObjectURL(pngBlob);
+    const objectUrl = URL.createObjectURL(png);
     try {
       const a = document.createElement("a");
       a.href = objectUrl;
@@ -132,11 +161,19 @@ export async function downloadQrImage(url: string, filename: string): Promise<bo
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      return true;
+      return "downloaded";
     } finally {
       setTimeout(() => URL.revokeObjectURL(objectUrl), 15_000);
     }
   } catch {
-    return false;
+    return "failed";
   }
+}
+
+/** Back-compat helper: prepare + save in one go (desktop; on phones prefer prepareQrPng ahead of the tap). */
+export async function downloadQrImage(url: string, filename: string): Promise<boolean> {
+  const png = await prepareQrPng(url);
+  if (!png) return false;
+  const r = await saveQrPng(png, filename);
+  return r === "shared" || r === "downloaded" || r === "cancelled";
 }

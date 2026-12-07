@@ -11,7 +11,7 @@ import { useRouter } from "next/navigation";
 import { dayOf, mmss, stayLabel, timeOf, vnd } from "@/shared/booking-kit/format";
 import { useLongPoll, useServerCountdown } from "@/shared/booking-kit/live";
 import { LIVE_STATUSES, TIER_LABEL, type Preview, type SessionView } from "@/shared/booking-kit/types";
-import { api, copyText, downloadQrImage, roomMedia, writeActiveHold } from "@/lib/booking/client";
+import { api, copyText, prefersShareSheet, prepareQrPng, roomMedia, saveQrPng, writeActiveHold } from "@/lib/booking/client";
 import { PREMIER_ROOMS } from "@/data/premierRooms";
 
 // "haven-101" → "101"; Premier ids keep premier-pre0N but the rooms are called S00–S03 (MP-4c)
@@ -420,12 +420,35 @@ function PaymentPanel({ token, session: s, onUpdate, say, onEdit }: { token: str
   const p = s.payment;
   const rejected = useMemo(() => s.timeline.at(-1)?.event === "OWNER_REJECTED", [s.timeline]);
   const copy = async (label: string, v: string) => say((await copyText(v)) ? `Đã copy ${label}` : "Không copy được — giữ lâu để copy");
+  // The PNG is rendered as soon as the QR is shown, so the tap can open the iOS share sheet right away
+  // ("Lưu hình ảnh" → Photos); awaiting a fetch inside the tap would make iOS refuse the share sheet.
+  const qrPng = useRef<{ url: string; png: Blob | null } | null>(null);
+  const [onPhone, setOnPhone] = useState(false);
+  useEffect(() => {
+    setOnPhone(prefersShareSheet());
+  }, []);
+  useEffect(() => {
+    const url = p?.qrUrl;
+    if (!url) return;
+    let alive = true;
+    void prepareQrPng(url).then((png) => {
+      if (alive) qrPng.current = { url, png };
+    });
+    return () => {
+      alive = false;
+    };
+  }, [p?.qrUrl]);
   const downloadQr = async () => {
     if (!p?.qrUrl || downloadingQr) return;
+    const name = `everyinn-${p.reference}.png`;
+    const ready = qrPng.current?.url === p.qrUrl ? qrPng.current.png : null;
     setDownloadingQr(true);
     try {
-      const ok = await downloadQrImage(p.qrUrl, `everyinn-${p.reference}.png`);
-      say(ok ? "Đã tải ảnh mã QR về máy" : "Không tải tự động được — bạn chạm giữ vào ảnh QR để lưu về máy nhé.");
+      const png = ready ?? (await prepareQrPng(p.qrUrl));
+      const r = png ? await saveQrPng(png, name) : "failed";
+      if (r === "shared") say("Đã mở bảng chia sẻ — chọn “Lưu hình ảnh” để lưu QR vào Ảnh.");
+      else if (r === "downloaded") say(onPhone ? "Đã tải ảnh QR (nằm trong Tệp). Mẹo: chạm giữ vào ảnh QR → “Lưu vào Ảnh”." : "Đã tải ảnh mã QR về máy");
+      else if (r === "failed") say("Không lưu tự động được — bạn chạm giữ vào ảnh QR rồi chọn “Lưu vào Ảnh” nhé.");
     } finally {
       setDownloadingQr(false);
     }
@@ -478,10 +501,14 @@ function PaymentPanel({ token, session: s, onUpdate, say, onEdit }: { token: str
                 onClick={downloadQr}
                 disabled={downloadingQr}
               >
-                {downloadingQr ? "Đang tải mã QR…" : "⬇ Tải mã QR về máy"}
+                {downloadingQr ? "Đang chuẩn bị ảnh QR…" : onPhone ? "📲 Lưu ảnh QR vào Ảnh" : "⬇ Tải mã QR về máy"}
               </button>
             ) : null}
-            <p className="bk-small bk-muted">Mở app ngân hàng → Quét mã QR (hoặc tải ảnh QR về máy để quét). Số tiền và nội dung đã điền sẵn.</p>
+            <p className="bk-small bk-muted">
+              {onPhone
+                ? "Lưu ảnh QR vào Ảnh, rồi mở app ngân hàng → Quét QR → chọn ảnh từ thư viện. Số tiền và nội dung đã điền sẵn."
+                : "Mở app ngân hàng → Quét mã QR (hoặc tải ảnh QR về máy để quét). Số tiền và nội dung đã điền sẵn."}
+            </p>
           </div>
           <div style={{ marginTop: 8 }}>
             {[
