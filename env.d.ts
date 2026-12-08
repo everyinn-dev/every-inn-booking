@@ -6,11 +6,17 @@ interface __BaseEnv_CloudflareEnv {
 	HOLD_RL: RateLimit;
 	PAID_RL: RateLimit;
 	LOOKUP_RL: RateLimit;
+	PARTNER_AUTH_RL: RateLimit;
 	ASSETS: Fetcher;
 	WEB_BOOKING_ENABLED: "true" | "false";
 	LOYALTY_ENABLED: "true" | "false";
 	BRANCH2_ENABLED: "true" | "false";
 	ROOM_PRICING_ENABLED: "true" | "false";
+	PARTNER_BOOKING_ENABLED: "true" | "false";
+	ADMIN_PUBLIC_URL: "https://everyinn-admin-dev.hi-everyinn.workers.dev" | "https://everyinn-admin.hi-everyinn.workers.dev";
+	/** secret (wrangler secret put) — shared with everyinn-admin for /api/partner/phone-check */
+	PARTNER_INTERNAL_SECRET?: string;
+	ADMIN: Fetcher /* everyinn-admin-dev */ | Fetcher /* everyinn-admin */;
 	CDP_CORE: Fetcher /* everyinn-cdp-core-dev */ | Fetcher /* everyinn-cdp-core */;
 	BOOKING_CORE: Fetcher /* everyinn-booking-core-dev */ | Fetcher /* everyinn-booking-core */;
 	AGENT_CORE: Service /* entrypoint LandingApi from everyinn-agent-core-dev */ | Service /* entrypoint LandingApi from everyinn-agent-core */;
@@ -24,11 +30,15 @@ declare namespace Cloudflare {
 		HOLD_RL: RateLimit;
 		PAID_RL: RateLimit;
 		LOOKUP_RL: RateLimit;
+		PARTNER_AUTH_RL: RateLimit;
 		ASSETS: Fetcher;
 		WEB_BOOKING_ENABLED: "true";
 		LOYALTY_ENABLED: "true";
 		BRANCH2_ENABLED: "true";
 		ROOM_PRICING_ENABLED: "true";
+		PARTNER_BOOKING_ENABLED: "true";
+		ADMIN_PUBLIC_URL: "https://everyinn-admin-dev.hi-everyinn.workers.dev";
+		ADMIN: Fetcher /* everyinn-admin-dev */;
 		CDP_CORE: Fetcher /* everyinn-cdp-core-dev */;
 		BOOKING_CORE: Fetcher /* everyinn-booking-core-dev */;
 		AGENT_CORE: Service /* entrypoint LandingApi from everyinn-agent-core-dev */;

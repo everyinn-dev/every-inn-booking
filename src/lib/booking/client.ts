@@ -11,9 +11,10 @@ export interface ApiResult<T> {
   error?: { code: string; message: string; details?: Record<string, unknown> };
 }
 
-export async function api<T>(method: string, url: string, body?: unknown): Promise<ApiResult<T>> {
+export async function api<T>(method: string, url: string, body?: unknown, headers?: Record<string, string>): Promise<ApiResult<T>> {
   try {
-    const res = await fetch(url, { method, headers: body === undefined ? undefined : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store" });
+    const h = { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(headers ?? {}) };
+    const res = await fetch(url, { method, headers: Object.keys(h).length ? h : undefined, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store" });
     const json = (await res.json().catch(() => null)) as { ok?: boolean; data?: T; error?: { code: string; message: string; details?: Record<string, unknown> } } | null;
     if (res.ok && json?.ok) return { ok: true, status: res.status, data: json.data };
     const e = json?.error ?? { code: `HTTP_${res.status}`, message: "Có lỗi xảy ra, bạn thử lại nhé." };

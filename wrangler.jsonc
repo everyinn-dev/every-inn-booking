@@ -43,8 +43,13 @@
 	"services": [
 		{ "binding": "CDP_CORE", "service": "everyinn-cdp-core" },
 		{ "binding": "BOOKING_CORE", "service": "everyinn-booking-core" },
-		{ "binding": "AGENT_CORE", "service": "everyinn-agent-core", "entrypoint": "LandingApi" }
+		{ "binding": "AGENT_CORE", "service": "everyinn-agent-core", "entrypoint": "LandingApi" },
+		// PTN-L: partner (sales agent) login / identity / phone check — plain fetch into the Admin Worker (no entrypoint)
+		{ "binding": "ADMIN", "service": "everyinn-admin" }
 	],
+	// PTN-L secrets (set with `wrangler secret put`, never in this file):
+	//   PARTNER_INTERNAL_SECRET — shared with everyinn-admin(-dev) for POST /api/partner/phone-check (x-ei-internal).
+	//   Unset → every phone is treated as a guest (fail to the guest flow).
 	// MP-4: BRANCH2_ENABLED gates every piece of the 2nd branch (Every Inn Cầm Bá Thước / Premier).
 	// MP-6: prod "true" since the owner's go-live 2026-11-30 (Core prop-02 active). Back to "false" = hide branch 2 again.
 	"vars": {
@@ -52,14 +57,19 @@
 		"LOYALTY_ENABLED": "false",
 		"BRANCH2_ENABLED": "true",
 		// RP-4: room pages show each room's own price from Booking Core; the home price table is not rendered.
-		"ROOM_PRICING_ENABLED": "true"
+		"ROOM_PRICING_ENABLED": "true",
+		// PTN-L: partners book on /dat-phong (after /doi-tac login) even while WEB_BOOKING_ENABLED is off for guests
+		"PARTNER_BOOKING_ENABLED": "false",
+		// PTN-L: "Yêu cầu của tôi ↗" link (Admin partner portal)
+		"ADMIN_PUBLIC_URL": "https://everyinn-admin.hi-everyinn.workers.dev"
 	},
 	// Workers Rate Limiting (per IP, short windows; long windows live in agent-core D1 — D4)
 	"ratelimits": [
 		{ "name": "SEARCH_RL", "namespace_id": "4101", "simple": { "limit": 30, "period": 60 } },
 		{ "name": "HOLD_RL", "namespace_id": "4102", "simple": { "limit": 3, "period": 60 } },
 		{ "name": "PAID_RL", "namespace_id": "4103", "simple": { "limit": 5, "period": 60 } },
-		{ "name": "LOOKUP_RL", "namespace_id": "4104", "simple": { "limit": 5, "period": 60 } }
+		{ "name": "LOOKUP_RL", "namespace_id": "4104", "simple": { "limit": 5, "period": 60 } },
+		{ "name": "PARTNER_AUTH_RL", "namespace_id": "4105", "simple": { "limit": 5, "period": 60 } }
 	],
 	"env": {
 		"dev": {
@@ -70,19 +80,23 @@
 			"services": [
 				{ "binding": "CDP_CORE", "service": "everyinn-cdp-core-dev" },
 				{ "binding": "BOOKING_CORE", "service": "everyinn-booking-core-dev" },
-				{ "binding": "AGENT_CORE", "service": "everyinn-agent-core-dev", "entrypoint": "LandingApi" }
+				{ "binding": "AGENT_CORE", "service": "everyinn-agent-core-dev", "entrypoint": "LandingApi" },
+				{ "binding": "ADMIN", "service": "everyinn-admin-dev" }
 			],
 			"vars": {
 				"WEB_BOOKING_ENABLED": "true",
 				"LOYALTY_ENABLED": "true",
 				"BRANCH2_ENABLED": "true",
-				"ROOM_PRICING_ENABLED": "true"
+				"ROOM_PRICING_ENABLED": "true",
+				"PARTNER_BOOKING_ENABLED": "true",
+				"ADMIN_PUBLIC_URL": "https://everyinn-admin-dev.hi-everyinn.workers.dev"
 			},
 			"ratelimits": [
 				{ "name": "SEARCH_RL", "namespace_id": "4201", "simple": { "limit": 30, "period": 60 } },
 				{ "name": "HOLD_RL", "namespace_id": "4202", "simple": { "limit": 3, "period": 60 } },
 				{ "name": "PAID_RL", "namespace_id": "4203", "simple": { "limit": 5, "period": 60 } },
-				{ "name": "LOOKUP_RL", "namespace_id": "4204", "simple": { "limit": 5, "period": 60 } }
+				{ "name": "LOOKUP_RL", "namespace_id": "4204", "simple": { "limit": 5, "period": 60 } },
+				{ "name": "PARTNER_AUTH_RL", "namespace_id": "4205", "simple": { "limit": 5, "period": 60 } }
 			],
 			"observability": { "enabled": true, "head_sampling_rate": 1 }
 		}

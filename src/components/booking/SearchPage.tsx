@@ -14,11 +14,12 @@ import type { SearchResult, Storefront } from "@/shared/booking-kit/types";
 import { api, newNonce, readActiveHold, writeActiveHold, type ActiveHold } from "@/lib/booking/client";
 import SearchBar from "./SearchBar";
 import RoomResultCard, { displayTotal, type Addons } from "./RoomResultCard";
-import PhoneHoldModal, { type HoldConflict } from "./PhoneHoldModal";
+import PhoneHoldModal, { type HoldResult } from "./PhoneHoldModal";
+import SplitStayPlans from "./SplitStayPlans";
 
 type Result = SearchResult & { criteria: SearchCriteria; shift: string | null };
 
-export default function SearchPage() {
+export default function SearchPage({ partner = null }: { partner?: { name: string } | null }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -35,6 +36,8 @@ export default function SearchPage() {
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [active, setActive] = useState<ActiveHold | null>(null);
   const prevAvail = useRef<Map<string, boolean>>(new Map());
+  // PTN-L: the logged-in partner (server-rendered; set here too after a login from the hold sheet)
+  const [me, setMe] = useState<{ name: string } | null>(partner);
 
   useEffect(() => {
     setActive(readActiveHold());
@@ -135,7 +138,7 @@ export default function SearchPage() {
   const chosen = rooms.find((r) => r.room.id === selected && r.available) ?? null;
   const chosenAddons = (chosen && addons[chosen.room.id]) || { early: 0, late: 0 };
 
-  const handleHoldConfirm = async (phone: string, forceSwitch = false): Promise<{ ok: boolean; conflict?: HoldConflict; error?: string }> => {
+  const handleHoldConfirm = async (phone: string, forceSwitch = false, asGuest = false): Promise<HoldResult> => {
     if (!chosen || !result) return { ok: false, error: "Chưa chọn phòng." };
     setHolding(true);
     const r = await api<{ token: string; session: { room: { label: string }; expiresAt: string } }>("POST", "/api/guest/sessions", {
@@ -143,11 +146,13 @@ export default function SearchPage() {
       roomId: chosen.room.id,
       early: chosenAddons.early,
       late: chosenAddons.late,
-      phone,
+      ...(phone ? { phone } : {}),
       ...(forceSwitch ? { forceSwitch: true } : {}),
+      ...(asGuest ? { asGuest: true } : {}),
       clientNonce: newNonce(),
     });
     setHolding(false);
+    if (r.error?.code === "PARTNER_AUTH_REQUIRED") return { ok: false, code: "PARTNER_AUTH_REQUIRED" };
     if (r.ok && r.data) {
       writeActiveHold({ token: r.data.token, roomLabel: r.data.session.room.label, expiresAt: r.data.session.expiresAt });
       router.push(`/dat-phong/${r.data.token}`);
@@ -171,6 +176,32 @@ export default function SearchPage() {
     return { ok: false, error: r.error?.message ?? "Chưa giữ được phòng, bạn thử lại nhé." };
   };
 
+  // PTN-L: the password step of the hold sheet → partner session cookie, then the hold is retried as the partner
+  const handlePartnerLogin = async (phone: string, password: string) => {
+    const r = await api<{ partner: { name: string } }>("POST", "/api/doi-tac/login", { phone, password });
+    if (!r.ok || !r.data) return { ok: false, error: r.error?.message };
+    setMe(r.data.partner);
+    return { ok: true };
+  };
+
+  // PTN-L split stay: a chosen plan holds every segment in one partner session
+  const holdPlan = async (segments: { roomId: string; checkinAt: string; checkoutAt: string }[]): Promise<string | null> => {
+    if (!result) return "Chưa có kết quả tìm phòng.";
+    const r = await api<{ token: string; session: { room: { label: string }; expiresAt: string } }>("POST", "/api/guest/sessions", {
+      ...result.criteria,
+      roomId: segments[0]?.roomId,
+      segments,
+      clientNonce: newNonce(),
+    });
+    if (r.ok && r.data) {
+      writeActiveHold({ token: r.data.token, roomLabel: r.data.session.room.label, expiresAt: r.data.session.expiresAt });
+      router.push(`/dat-phong/${r.data.token}`);
+      return null;
+    }
+    return r.error?.message ?? "Chưa giữ được phòng, bạn thử lại nhé.";
+  };
+  const nights = result?.criteria.kind === "dayuse" && result.criteria.out ? Math.round((Date.parse(`${result.criteria.out}T00:00:00Z`) - Date.parse(`${result.criteria.date}T00:00:00Z`)) / 86_400_000) : 0;
+
   const stayText = result
     ? result.criteria.kind === "dayuse"
       ? `${dateLabel(result.criteria.date)} → ${dateLabel(result.criteria.out ?? result.criteria.date)}`
@@ -181,7 +212,7 @@ export default function SearchPage() {
     <main className="bk-page">
       <div className="bk-wrap">
         <h1 className="bk-title">Đặt phòng Every Inn</h1>
-        <p className="bk-sub">Tự nhận phòng 24/7 · Xác nhận ngay khi Home nhận chuyển khoản</p>
+        <p className="bk-sub">{me ? "Đặt phòng cho khách của bạn · giá web, hoa hồng hiện trên từng phòng" : "Tự nhận phòng 24/7 · Xác nhận ngay khi Home nhận chuyển khoản"}</p>
         {active ? (
           <div className="bk-banner bk-banner-info" style={{ marginTop: 12 }}>
             <span>
@@ -210,6 +241,9 @@ export default function SearchPage() {
                   </div>
                 </div>
               </div>
+            ) : null}
+            {me && result && nights >= 2 ? (
+              <SplitStayPlans criteria={result.criteria} storefront={sf} freeRooms={rooms.filter((r) => r.available).length} onHold={holdPlan} />
             ) : null}
             <div className="bk-results">
               {loading && !result ? [0, 1, 2].map((i) => <div key={i} className="bk-skeleton" aria-hidden />) : null}
@@ -253,7 +287,7 @@ export default function SearchPage() {
               </span>
             </div>
             <button type="button" className="bk-btn bk-btn-primary" onClick={() => setShowPhoneModal(true)} disabled={holding}>
-              {holding ? "Đang giữ…" : "Giữ phòng 10 phút"}
+              {holding ? "Đang giữ…" : me ? "Giữ phòng cho khách" : "Giữ phòng 10 phút"}
             </button>
           </div>
         </div>
@@ -266,6 +300,8 @@ export default function SearchPage() {
         total={chosen ? displayTotal(chosen, chosenAddons) : 0}
         onClose={() => setShowPhoneModal(false)}
         onConfirm={handleHoldConfirm}
+        partner={me}
+        onPartnerLogin={handlePartnerLogin}
       />
       {toast ? (
         <div className="bk-toast" role="status">
