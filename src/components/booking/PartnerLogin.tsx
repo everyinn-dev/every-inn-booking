@@ -1,7 +1,8 @@
 "use client";
-/** PTN-L /doi-tac — partner login (phone + password), then on to /dat-phong (query string kept). */
+/** PTN-L /doi-tac — partner login (phone + password), then on to `next` (PTN-O: a safe same-origin path) or /dat-phong. */
 import { useState } from "react";
 import { api } from "@/lib/booking/client";
+import { safeNext } from "@/lib/booking/partnerOrders";
 
 export default function PartnerLogin({ next }: { next: string }) {
   const [phone, setPhone] = useState("");
@@ -20,7 +21,7 @@ export default function PartnerLogin({ next }: { next: string }) {
     setError(null);
     const r = await api<{ partner: { name: string } }>("POST", "/api/doi-tac/login", { phone: phone.trim(), password });
     if (r.ok) {
-      window.location.href = next.startsWith("/dat-phong") ? next : "/dat-phong";
+      window.location.href = safeNext(next);
       return;
     }
     setBusy(false);

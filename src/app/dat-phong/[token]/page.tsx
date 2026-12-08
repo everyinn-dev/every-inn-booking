@@ -37,8 +37,8 @@ export default async function Page({ params }: { params: Promise<{ token: string
   return (
     <>
       <Header showSelfBooking={true} />
-      {pp.partner ? <PartnerBar name={pp.partner.name} requestsUrl={pp.requestsUrl} /> : null}
-      <CheckoutPage token={token} initial={initial} requestsUrl={pp.partner ? pp.requestsUrl : null} />
+      {pp.partner ? <PartnerBar name={pp.partner.name} /> : null}
+      <CheckoutPage token={token} initial={initial} />
     </>
   );
 }

@@ -24,7 +24,7 @@ export interface BffEnv {
   ADMIN?: Fetcher;
   /** PTN-L: partners may book while WEB_BOOKING_ENABLED is off for guests. Fails closed. */
   PARTNER_BOOKING_ENABLED?: string;
-  /** PTN-L: public Admin origin for the "Yêu cầu của tôi ↗" link */
+  /** PTN-L/PTN-O: public Admin origin for the partner "Thu nhập ↗" link (orders live on the landing) */
   ADMIN_PUBLIC_URL?: string;
   /** PTN-L secret shared with everyinn-admin (x-ei-internal on /api/partner/phone-check) */
   PARTNER_INTERNAL_SECRET?: string;

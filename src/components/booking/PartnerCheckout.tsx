@@ -5,11 +5,14 @@
  *    phòng" (PATCH guest → submit-request with one Idempotency-Key per click; PRICE_CHANGED → show the new total and
  *    ask to confirm). No QR payment: the guest pays the hotel directly.
  *  - PartnerRequestView: the request status (the page long-polls the session; /live wakes when the request changes).
+ *    PTN-O: the partner keeps selling — "＋ Đặt thêm đơn khác" (same search, same tab), "Xem đơn của tôi ↗"
+ *    (/doi-tac/don?id=…, new tab) and "Huỷ yêu cầu" while open. No link to Admin any more.
  */
 import { useState } from "react";
 import Link from "next/link";
 import { dayOf, timeOf, vnd } from "@/shared/booking-kit/format";
 import { api, newNonce } from "@/lib/booking/client";
+import { orderHref, searchHref } from "@/lib/booking/partnerOrders";
 import { partnerAmountLines, REQUEST_OPEN, requestStatusText, type PartnerPricing, type PartnerSessionView, type SessionSegment } from "@/lib/booking/partnerView";
 
 type Say = (t: string) => void;
@@ -172,13 +175,11 @@ export function PartnerForm({ token, session: s, onUpdate, say }: { token: strin
 export function PartnerRequestView({
   token,
   session: s,
-  requestsUrl,
   onUpdate,
   say,
 }: {
   token: string;
   session: PartnerSessionView;
-  requestsUrl: string | null;
   onUpdate: (s: PartnerSessionView) => void;
   say: Say;
 }) {
@@ -187,6 +188,7 @@ export function PartnerRequestView({
   const open = REQUEST_OPEN.includes(r.status);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const again = searchHref(s);
 
   const cancel = async () => {
     if (busy) return;
@@ -213,9 +215,16 @@ export function PartnerRequestView({
       <p className="bk-small bk-muted">Mã yêu cầu: {r.ref}</p>
       {s.partnerPricing ? <PartnerAmounts pricing={s.partnerPricing} note={false} /> : null}
       <div style={{ display: "grid", gap: 8, marginTop: 12, width: "100%" }}>
+        {open ? <p className="bk-small bk-muted">Yêu cầu này vẫn được theo dõi trong Đơn của tôi — bạn có thể đặt tiếp.</p> : null}
+        <Link className="bk-btn bk-btn-primary bk-btn-block" href={again}>
+          ＋ Đặt thêm đơn khác
+        </Link>
+        <a className="bk-btn bk-btn-outline bk-btn-block" href={orderHref(r.id)} target="_blank" rel="noopener">
+          Xem đơn của tôi ↗
+        </a>
         {open ? (
           confirm ? (
-            <>
+            <div className="bk-confirm" role="group" aria-label="Xác nhận huỷ yêu cầu">
               <p className="bk-small">Huỷ yêu cầu này? Phòng đang giữ sẽ được trả lại.</p>
               <button type="button" className="bk-btn bk-btn-danger bk-btn-block" onClick={cancel} disabled={busy}>
                 {busy ? "Đang huỷ…" : "Huỷ yêu cầu"}
@@ -223,21 +232,12 @@ export function PartnerRequestView({
               <button type="button" className="bk-btn bk-btn-ghost bk-btn-block" onClick={() => setConfirm(false)} disabled={busy}>
                 Giữ yêu cầu
               </button>
-            </>
+            </div>
           ) : (
-            <button type="button" className="bk-btn bk-btn-outline bk-btn-block" onClick={() => setConfirm(true)} disabled={busy}>
+            <button type="button" className="bk-btn bk-btn-ghost bk-btn-block" onClick={() => setConfirm(true)} disabled={busy}>
               Huỷ yêu cầu
             </button>
           )
-        ) : (
-          <Link className="bk-btn bk-btn-primary bk-btn-block" href="/dat-phong">
-            {r.status === "approved" ? "Đặt phòng khác" : "Đặt lại"}
-          </Link>
-        )}
-        {requestsUrl ? (
-          <a className="bk-btn bk-btn-ghost bk-btn-block" href={requestsUrl} target="_blank" rel="noopener noreferrer">
-            Xem tất cả yêu cầu của tôi ↗
-          </a>
         ) : null}
       </div>
     </div>
