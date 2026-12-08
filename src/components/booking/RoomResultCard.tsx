@@ -8,6 +8,7 @@ import { vnd } from "@/shared/booking-kit/format";
 import type { AddonOption, SearchRoom } from "@/shared/booking-kit/types";
 import { roomMedia } from "@/lib/booking/client";
 import { BRANCH_NAME } from "@/data/branches";
+import { commissionText, type PartnerSearchRoom } from "@/lib/booking/partnerView";
 
 const CLASS_NAME: Record<string, string> = { haven: "Haven", signature: "Signature", premier: "Premier" };
 
@@ -79,6 +80,10 @@ export default function RoomResultCard(props: { room: SearchRoom; selected: bool
             {promo ? <s>{vnd(r.price.subtotal + addonFee(r, addons))}</s> : null}
             {promo ? <em>−{vnd(promo.discount)}</em> : null}
           </div>
+        ) : null}
+        {/* PTN-L: partners see the same web price + their commission (Core partnerPricing) */}
+        {r.price && !busy && (r as PartnerSearchRoom).price?.partnerPricing ? (
+          <span className="bk-commission">{commissionText((r as PartnerSearchRoom).price!.partnerPricing)}</span>
         ) : null}
         {a && !busy && (a.earlyCheckinOptions.length || a.lateCheckoutOptions.length) ? (
           <div className="bk-addons">

@@ -20,6 +20,16 @@ export interface BffEnv {
   HOLD_RL?: RateLimit;
   PAID_RL?: RateLimit;
   LOOKUP_RL?: RateLimit;
+  /** PTN-L: partner (sales agent) booking on this landing — login / phone check / identity through Admin */
+  ADMIN?: Fetcher;
+  /** PTN-L: partners may book while WEB_BOOKING_ENABLED is off for guests. Fails closed. */
+  PARTNER_BOOKING_ENABLED?: string;
+  /** PTN-L: public Admin origin for the "Yêu cầu của tôi ↗" link */
+  ADMIN_PUBLIC_URL?: string;
+  /** PTN-L secret shared with everyinn-admin (x-ei-internal on /api/partner/phone-check) */
+  PARTNER_INTERNAL_SECRET?: string;
+  /** PTN-L: 5/min — partner login per IP, partner phone check per IP+phone */
+  PARTNER_AUTH_RL?: RateLimit;
 }
 
 let testEnv: BffEnv | null = null;
@@ -75,6 +85,13 @@ export async function roomPricingEnabled(): Promise<boolean> {
   return flag === "true";
 }
 
+/** PTN-L: partner booking flag (independent of WEB_BOOKING_ENABLED). Fails closed. */
+export async function partnerBookingEnabled(): Promise<boolean> {
+  const env = await bffEnv();
+  const flag = env.PARTNER_BOOKING_ENABLED ?? (typeof process !== "undefined" ? process.env?.PARTNER_BOOKING_ENABLED : undefined);
+  return flag === "true";
+}
+
 export class BffError extends Error {
   readonly status: number;
   readonly code: string;
@@ -107,7 +124,7 @@ export function clientIp(req: Request): string {
   return req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip") ?? "0.0.0.0";
 }
 
-function sameOrigin(req: Request): boolean {
+export function sameOrigin(req: Request): boolean {
   const origin = req.headers.get("origin");
   if (!origin) return true;
   try {
@@ -139,16 +156,22 @@ export async function guardFeature(
 }
 
 /** Flag + same-origin + rate limit. Returns the env and a request id. */
-export async function guard(req: Request, limiter?: "SEARCH_RL" | "HOLD_RL" | "PAID_RL" | "LOOKUP_RL", key?: string): Promise<{ env: BffEnv; requestId: string }> {
+export type Limiter = "SEARCH_RL" | "HOLD_RL" | "PAID_RL" | "LOOKUP_RL" | "PARTNER_AUTH_RL";
+
+/** Workers Rate Limiting on one key (default: the client IP). No binding = no limit (local dev). */
+export async function rateLimit(env: BffEnv, req: Request, limiter: Limiter, key?: string): Promise<void> {
+  const rl = env[limiter];
+  if (!rl) return;
+  const { success } = await rl.limit({ key: key ?? clientIp(req) });
+  if (!success) throw new BffError(429, "RATE_LIMIT_EXCEEDED", "Bạn thao tác hơi nhanh, chờ một chút rồi thử lại nhé.", { retryAfterSeconds: 60 });
+}
+
+export async function guard(req: Request, limiter?: Limiter, key?: string): Promise<{ env: BffEnv; requestId: string }> {
   const requestId = crypto.randomUUID();
   const env = await bffEnv();
   if (!(await webBookingEnabled())) throw new BffError(503, "FEATURE_DISABLED", "Đặt phòng trực tuyến hiện chưa mở. Bạn nhắn Instagram Every Inn để đặt nhé!");
   if (req.method !== "GET" && !sameOrigin(req)) throw new BffError(403, "FORBIDDEN", "Yêu cầu không hợp lệ.");
-  const rl = limiter ? env[limiter] : undefined;
-  if (rl) {
-    const { success } = await rl.limit({ key: key ?? clientIp(req) });
-    if (!success) throw new BffError(429, "RATE_LIMIT_EXCEEDED", "Bạn thao tác hơi nhanh, chờ một chút rồi thử lại nhé.", { retryAfterSeconds: 60 });
-  }
+  if (limiter) await rateLimit(env, req, limiter, key);
   return { env, requestId };
 }
 
@@ -187,18 +210,20 @@ export const bookingCore = {
     if (res.status === 304) return { status: 304, etag: res.headers.get("etag"), data: null };
     return { status: res.status, etag: res.headers.get("etag"), data: await unwrap<T>(res) };
   },
-  async post<T>(env: BffEnv, path: string, body: unknown): Promise<T> {
-    return unwrap<T>(await call(env.BOOKING_CORE, "https://booking-core.internal", path, { method: "POST", body, headers: WEB_ACTOR }));
+  /** `actor` (PTN-L): the logged-in partner's actor headers instead of the web guest actor. */
+  async post<T>(env: BffEnv, path: string, body: unknown, actor?: Record<string, string>): Promise<T> {
+    return unwrap<T>(await call(env.BOOKING_CORE, "https://booking-core.internal", path, { method: "POST", body, headers: actor ?? WEB_ACTOR }));
   },
 };
 
 /** agent-core LandingApi (booking sessions). Forwards the guest IP for anti-abuse (hashed there). */
-export async function agent<T>(env: BffEnv, req: Request, method: string, path: string, body?: unknown, opts: { timeoutMs?: number; raw?: boolean } = {}): Promise<{ status: number; data: T | null; etag: string | null }> {
+export async function agent<T>(env: BffEnv, req: Request, method: string, path: string, body?: unknown, opts: { timeoutMs?: number; raw?: boolean; actor?: Record<string, string> | null; headers?: Record<string, string> } = {}): Promise<{ status: number; data: T | null; etag: string | null }> {
   const res = await call(env.AGENT_CORE, "https://agent-core.internal", path, {
     method,
     body,
     timeoutMs: opts.timeoutMs,
-    headers: { "x-ei-client-ip": clientIp(req), ...(req.headers.get("if-none-match") ? { "if-none-match": req.headers.get("if-none-match")! } : {}) },
+    // PTN-L: a logged-in partner's identity (agent-core isolates partner sessions by it); none for guests
+    headers: { "x-ei-client-ip": clientIp(req), ...(req.headers.get("if-none-match") ? { "if-none-match": req.headers.get("if-none-match")! } : {}), ...(opts.headers ?? {}), ...(opts.actor ?? {}) },
   });
   if (res.status === 304) return { status: 304, data: null, etag: res.headers.get("etag") };
   return { status: res.status, data: await unwrap<T>(res), etag: res.headers.get("etag") };

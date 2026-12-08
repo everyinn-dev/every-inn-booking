@@ -118,7 +118,19 @@ export interface SearchResult {
   rooms: SearchRoom[];
 }
 
-export type SessionStatus = "holding" | "awaiting_payment" | "payment_claimed" | "underpaid" | "confirming" | "confirmed" | "expired" | "cancelled" | "late_payment" | "conflict";
+export type SessionStatus = "holding" | "awaiting_payment" | "payment_claimed" | "underpaid" | "confirming" | "confirmed" | "expired" | "cancelled" | "late_payment" | "conflict" | "request_submitted";
+
+/** PTN-L: a partner (sales agent) session on the landing — no QR payment; it ends by sending a booking request. */
+export interface PartnerRequestView {
+  id: string;
+  ref: string;
+  status: "pending" | "reviewing" | "approved" | "rejected" | "cancelled" | "expired";
+  holdUntil: string | null;
+  holdActive: boolean;
+  rejectReason: string | null;
+  bookingCodes: string[];
+  version: number;
+}
 
 export interface SessionView {
   ref: string;
@@ -146,6 +158,14 @@ export interface SessionView {
   payment: { bankId: string | null; account: string | null; holderName: string | null; amount: number; reference: string; qrUrl: string | null } | null;
   bookingId: string | null;
   can: { editGuest: boolean; claimPaid: boolean; cancel: boolean };
+  /** PTN-L (optional: older agent-core omits them) */
+  audience?: "guest" | "partner";
+  partner?: { name: string } | null;
+  partnerPricing?: { listPrice: number; promotionDiscount: number; guestTotal: number; commission: number; commissionBps: number } | null;
+  segments?: { roomId: string; roomName: string; checkinAt: string; checkoutAt: string; price: number }[] | null;
+  request?: PartnerRequestView | null;
+  /** JRN-1 trace id of this booking attempt */
+  journeyId?: string | null;
   timeline: { event: string; label: string; at: string }[];
   version: number;
 }
