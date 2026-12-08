@@ -3,16 +3,24 @@
   "info": {
     "title": "Every Inn agent-core — LandingApi (guest self-booking)",
     "version": "agent-landing-v1",
-    "description": "LSB-2. Named WorkerEntrypoint `LandingApi` of everyinn-agent-core, reachable only through the Service Binding of every-inn-booking (`x-ei-caller: landing-bff`). No staff identity: the guest's capability is the session token (32 random bytes, base64url) — only its SHA-256 is stored. `x-ei-client-ip` carries the guest IP (hashed with a server pepper before storage, used for anti-abuse limits). Every write runs through the session's Durable Object (one writer per session) and is audited in session_events."
+    "description": "LSB-2. Named WorkerEntrypoint `LandingApi` of everyinn-agent-core, reachable only through the Service Binding of every-inn-booking (`x-ei-caller: landing-bff`). No staff identity: the guest's capability is the session token (32 random bytes, base64url) — only its SHA-256 is stored. `x-ei-client-ip` carries the guest IP (hashed with a server pepper before storage, used for anti-abuse limits). Every write runs through the session's Durable Object (one writer per session) and is audited in session_events. PTN-L partner identity: on any call the landing BFF (which already authenticated the partner) may add `x-ei-actor-role: partner`, `x-ei-actor-id: <int>`, `x-ei-actor-name: <URI-encoded>`. Without them the call is a guest call exactly as before. A partner session is visible / writable only with the same partner identity (404 SESSION_NOT_FOUND otherwise). Partner sessions: Core calls use the partner actor (partner prices = web price with public promotions, no fee), hold TTL as for guests, ≤ 5 live partner sessions per partner (429 PARTNER_SESSION_LIMIT), no per-phone / per-IP guest limits, no QR / payment / Telegram guest card; final step `submit-request`."
   },
-  "servers": [{ "url": "https://agent-core.internal" }],
-  "x-callers-legend": { "landing-bff": "Public landing BFF (every-inn-booking / saigonliving) — every operation" },
+  "servers": [
+    {
+      "url": "https://agent-core.internal"
+    }
+  ],
+  "x-callers-legend": {
+    "landing-bff": "Public landing BFF (every-inn-booking / saigonliving) — every operation"
+  },
   "paths": {
     "/internal/v1/web/sessions": {
       "post": {
         "operationId": "createWebSession",
-        "x-callers": ["landing-bff"],
-        "summary": "Hold a room for the guest (10 min, master data) and open a booking session. Double clicks (same clientNonce) replay the same session with a fresh token. 429 TOO_MANY_HOLDS above the per-IP limit; 409 AVAILABILITY_CHANGED when the room was just taken.",
+        "x-callers": [
+          "landing-bff"
+        ],
+        "summary": "Hold a room for the guest (10 min, master data) and open a booking session. Double clicks (same clientNonce) replay the same session with a fresh token. 429 TOO_MANY_HOLDS above the per-IP limit; 409 AVAILABILITY_CHANGED when the room was just taken. PTN-L: with partner identity → audience 'partner' (partner actor for hold + quote; 429 PARTNER_SESSION_LIMIT at 5 live partner sessions; Core 429 PARTNER_HOLD_LIMIT passed through). Optional `segments` (2..4, dayuse, one property) → one Core hold per segment in the same session (roomId / checkinAt / checkoutAt may then be omitted: taken from the segments); guests sending segments → 400 SEGMENTS_NOT_ALLOWED; mixed branches → 400 SEGMENTS_PROPERTY_MISMATCH. `phone` / `forceSwitch` are ignored for partners.",
         "responses": {
           "200": {
             "description": "OK",
@@ -20,15 +28,34 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["token", "session"],
-                  "properties": { "token": { "type": "string" }, "replayed": { "type": "boolean" }, "session": { "$ref": "#/components/schemas/SessionView" } }
+                  "required": [
+                    "token",
+                    "session"
+                  ],
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    },
+                    "replayed": {
+                      "type": "boolean"
+                    },
+                    "session": {
+                      "$ref": "#/components/schemas/SessionView"
+                    }
+                  }
                 }
               }
             }
           },
           "default": {
             "description": "Error envelope {error:{code,message,request_id,details?}} — Vietnamese message, Cache-Control: private, no-store",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -37,18 +64,87 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["roomId", "bookingType", "checkinAt", "checkoutAt", "numGuests", "clientNonce"],
+                "required": [
+                  "roomId",
+                  "bookingType",
+                  "checkinAt",
+                  "checkoutAt",
+                  "numGuests",
+                  "clientNonce"
+                ],
                 "properties": {
-                  "roomId": { "type": "string" },
-                  "bookingType": { "enum": ["hourly", "overnight", "dayuse"] },
-                  "checkinAt": { "type": "string" },
-                  "checkoutAt": { "type": "string" },
-                  "earlyCheckinHours": { "type": "integer", "minimum": 0, "maximum": 6 },
-                  "lateCheckoutHours": { "type": "integer", "minimum": 0, "maximum": 6 },
-                  "numGuests": { "type": "integer", "minimum": 1 },
-                  "shift": { "type": "string" },
-                  "clientNonce": { "type": "string", "pattern": "^[A-Za-z0-9_-]{8,64}$" }
-                }
+                  "roomId": {
+                    "type": "string"
+                  },
+                  "bookingType": {
+                    "enum": [
+                      "hourly",
+                      "overnight",
+                      "dayuse"
+                    ]
+                  },
+                  "checkinAt": {
+                    "type": "string"
+                  },
+                  "checkoutAt": {
+                    "type": "string"
+                  },
+                  "earlyCheckinHours": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 6
+                  },
+                  "lateCheckoutHours": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 6
+                  },
+                  "numGuests": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "shift": {
+                    "type": "string"
+                  },
+                  "clientNonce": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{8,64}$"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "description": "guest only (1 live hold per phone)"
+                  },
+                  "forceSwitch": {
+                    "type": "boolean",
+                    "description": "guest only"
+                  },
+                  "segments": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 4,
+                    "description": "PTN-L partner only: split stay (dayuse), contiguous, one property",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "roomId",
+                        "checkinAt",
+                        "checkoutAt"
+                      ],
+                      "properties": {
+                        "roomId": {
+                          "type": "string"
+                        },
+                        "checkinAt": {
+                          "type": "string"
+                        },
+                        "checkoutAt": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "description": "roomId / checkinAt / checkoutAt are required unless `segments` is sent (partner split stay)."
               }
             }
           }
@@ -58,118 +154,10 @@
     "/internal/v1/web/sessions/{token}": {
       "get": {
         "operationId": "getWebSession",
-        "x-callers": ["landing-bff"],
+        "x-callers": [
+          "landing-bff"
+        ],
         "summary": "Current state (ETag = session version → 304).",
-        "responses": {
-          "304": { "description": "Not modified" },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": { "type": "object", "required": ["session"], "properties": { "session": { "$ref": "#/components/schemas/SessionView" } } }
-              }
-            }
-          },
-          "default": {
-            "description": "Error envelope {error:{code,message,request_id,details?}} — Vietnamese message, Cache-Control: private, no-store",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
-          }
-        }
-      },
-      "patch": {
-        "operationId": "saveWebGuest",
-        "x-callers": ["landing-bff"],
-        "summary": "Guest info → Core hold draft (best public promotion or the guest's code, wallet voucher). 409 ANOTHER_SESSION_LIVE when this phone already holds another room.",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": { "type": "object", "required": ["session"], "properties": { "session": { "$ref": "#/components/schemas/SessionView" } } }
-              }
-            }
-          },
-          "default": {
-            "description": "Error envelope {error:{code,message,request_id,details?}} — Vietnamese message, Cache-Control: private, no-store",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["guest"],
-                "properties": {
-                  "guest": {
-                    "type": "object",
-                    "required": ["name", "phone"],
-                    "properties": {
-                      "name": { "type": "string" },
-                      "phone": { "type": "string" },
-                      "zalo": { "type": "string" },
-                      "instagram": { "type": "string" },
-                      "facebook": { "type": "string" },
-                      "note": { "type": "string" }
-                    }
-                  },
-                  "promotionCode": { "type": "string" },
-                  "voucherId": { "type": "string" },
-                  "noVoucher": { "type": "boolean" }
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "operationId": "cancelWebSession",
-        "x-callers": ["landing-bff"],
-        "summary": "Guest cancels (after the confirmation sheet): the room goes back on sale immediately.",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": { "type": "object", "required": ["session"], "properties": { "session": { "$ref": "#/components/schemas/SessionView" } } }
-              }
-            }
-          },
-          "default": {
-            "description": "Error envelope {error:{code,message,request_id,details?}} — Vietnamese message, Cache-Control: private, no-store",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
-          }
-        }
-      }
-    },
-    "/internal/v1/web/sessions/{token}/live": {
-      "get": {
-        "operationId": "waitWebSession",
-        "x-callers": ["landing-bff"],
-        "summary": "Long-poll ≤ 25 s (?v=<version>&timeout=ms): 200 + session as soon as it changes, 304 on timeout.",
-        "responses": {
-          "304": { "description": "Unchanged within the timeout" },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": { "type": "object", "required": ["session"], "properties": { "session": { "$ref": "#/components/schemas/SessionView" } } }
-              }
-            }
-          },
-          "default": {
-            "description": "Error envelope {error:{code,message,request_id,details?}} — Vietnamese message, Cache-Control: private, no-store",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
-          }
-        }
-      }
-    },
-    "/internal/v1/web/sessions/{token}/preview": {
-      "post": {
-        "operationId": "previewWebSession",
-        "x-callers": ["landing-bff"],
-        "summary": "Price preview while typing: phone → member tier + masked voucher wallet; promotion code check.",
         "responses": {
           "200": {
             "description": "OK",
@@ -177,11 +165,53 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["pricing", "vouchers"],
+                  "required": [
+                    "session"
+                  ],
                   "properties": {
-                    "pricing": { "type": "object" },
-                    "member": { "type": ["object", "null"] },
-                    "vouchers": { "type": "array", "items": { "type": "object", "not": { "required": ["code"] } } }
+                    "session": {
+                      "$ref": "#/components/schemas/SessionView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified"
+          },
+          "default": {
+            "description": "Error envelope {error:{code,message,request_id,details?}} — Vietnamese message, Cache-Control: private, no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "saveWebGuest",
+        "x-callers": [
+          "landing-bff"
+        ],
+        "summary": "Guest info → Core hold draft (best public promotion or the guest's code, wallet voucher). 409 ANOTHER_SESSION_LIVE when this phone already holds another room. PTN-L partner session: body `{ guestName (required), guestPhone?, instagram?, facebook?, zalo?, note? }` (phone or one social account required → 422 GUEST_CONTACT_REQUIRED; invalid phone → 422 INVALID_PHONE); promotionCode / voucherId / noVoucher → 400 NOT_ALLOWED_FOR_PARTNER. The session stays in `holding` (no awaiting_payment, no QR, no payment intent, no Telegram guest card).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "session"
+                  ],
+                  "properties": {
+                    "session": {
+                      "$ref": "#/components/schemas/SessionView"
+                    }
                   }
                 }
               }
@@ -189,7 +219,235 @@
           },
           "default": {
             "description": "Error envelope {error:{code,message,request_id,details?}} — Vietnamese message, Cache-Control: private, no-store",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "guest"
+                    ],
+                    "properties": {
+                      "guest": {
+                        "type": "object",
+                        "required": [
+                          "name",
+                          "phone"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "phone": {
+                            "type": "string"
+                          },
+                          "zalo": {
+                            "type": "string"
+                          },
+                          "instagram": {
+                            "type": "string"
+                          },
+                          "facebook": {
+                            "type": "string"
+                          },
+                          "note": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "promotionCode": {
+                        "type": "string"
+                      },
+                      "voucherId": {
+                        "type": "string"
+                      },
+                      "noVoucher": {
+                        "type": "boolean"
+                      }
+                    },
+                    "title": "Guest"
+                  },
+                  {
+                    "title": "Partner",
+                    "type": "object",
+                    "required": [
+                      "guestName"
+                    ],
+                    "properties": {
+                      "guestName": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 120
+                      },
+                      "guestPhone": {
+                        "type": "string"
+                      },
+                      "instagram": {
+                        "type": "string"
+                      },
+                      "facebook": {
+                        "type": "string"
+                      },
+                      "zalo": {
+                        "type": "string"
+                      },
+                      "note": {
+                        "type": "string",
+                        "maxLength": 500
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "cancelWebSession",
+        "x-callers": [
+          "landing-bff"
+        ],
+        "summary": "Guest cancels (after the confirmation sheet): the room goes back on sale immediately. PTN-L: a partner session in holding releases all its holds (as the partner).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "session"
+                  ],
+                  "properties": {
+                    "session": {
+                      "$ref": "#/components/schemas/SessionView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error envelope {error:{code,message,request_id,details?}} — Vietnamese message, Cache-Control: private, no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/web/sessions/{token}/live": {
+      "get": {
+        "operationId": "waitWebSession",
+        "x-callers": [
+          "landing-bff"
+        ],
+        "summary": "Long-poll ≤ 25 s (?v=<version>&timeout=ms): 200 + session as soon as it changes, 304 on timeout. PTN-L: also wakes when the linked partner request changes (cron reconciler of the Core request feed, ≤ ~1 min).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "session"
+                  ],
+                  "properties": {
+                    "session": {
+                      "$ref": "#/components/schemas/SessionView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Unchanged within the timeout"
+          },
+          "default": {
+            "description": "Error envelope {error:{code,message,request_id,details?}} — Vietnamese message, Cache-Control: private, no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/web/sessions/{token}/preview": {
+      "post": {
+        "operationId": "previewWebSession",
+        "x-callers": [
+          "landing-bff"
+        ],
+        "summary": "Price preview while typing: phone → member tier + masked voucher wallet; promotion code check. Partner session: the partner quote → { pricing, partnerPricing, member: null, vouchers: [] }; promotion / voucher fields → 400 NOT_ALLOWED_FOR_PARTNER.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "pricing",
+                    "vouchers"
+                  ],
+                  "properties": {
+                    "pricing": {
+                      "type": "object"
+                    },
+                    "member": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "vouchers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "not": {
+                          "required": [
+                            "code"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error envelope {error:{code,message,request_id,details?}} — Vietnamese message, Cache-Control: private, no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -199,10 +457,18 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "phone": { "type": "string" },
-                  "promotionCode": { "type": "string" },
-                  "voucherId": { "type": "string" },
-                  "noVoucher": { "type": "boolean" }
+                  "phone": {
+                    "type": "string"
+                  },
+                  "promotionCode": {
+                    "type": "string"
+                  },
+                  "voucherId": {
+                    "type": "string"
+                  },
+                  "noVoucher": {
+                    "type": "boolean"
+                  }
                 }
               }
             }
@@ -213,33 +479,10 @@
     "/internal/v1/web/sessions/{token}/paid": {
       "post": {
         "operationId": "claimWebPaid",
-        "x-callers": ["landing-bff"],
-        "summary": "\"Tôi đã chuyển khoản\": the hold is extended (claim grace) and the quản lí gets a ping card with ✅ / ❌ / 💰.",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": { "type": "object", "required": ["session"], "properties": { "session": { "$ref": "#/components/schemas/SessionView" } } }
-              }
-            }
-          },
-          "default": {
-            "description": "Error envelope {error:{code,message,request_id,details?}} — Vietnamese message, Cache-Control: private, no-store",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": { "application/json": { "schema": { "type": "object", "properties": { "note": { "type": "string" } } } } }
-        }
-      }
-    },
-    "/internal/v1/web/checkin/lookup": {
-      "post": {
-        "operationId": "webCheckinLookup",
-        "x-callers": ["landing-bff"],
-        "summary": "/checkin: phone + one second key → the 4 guide blocks; codes only inside the release window. 5 failures / 15 min / IP → 429.",
+        "x-callers": [
+          "landing-bff"
+        ],
+        "summary": "\"Tôi đã chuyển khoản\": the hold is extended (claim grace) and the quản lí gets a ping card with ✅ / ❌ / 💰. Partner session → 400 NOT_ALLOWED_FOR_PARTNER.",
         "responses": {
           "200": {
             "description": "OK",
@@ -247,15 +490,27 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["booking", "accessCodes", "guideBlocks"],
-                  "properties": { "booking": { "type": "object" }, "accessCodes": { "type": "object" }, "guideBlocks": { "type": "object" } }
+                  "required": [
+                    "session"
+                  ],
+                  "properties": {
+                    "session": {
+                      "$ref": "#/components/schemas/SessionView"
+                    }
+                  }
                 }
               }
             }
           },
           "default": {
             "description": "Error envelope {error:{code,message,request_id,details?}} — Vietnamese message, Cache-Control: private, no-store",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -264,13 +519,92 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["phone", "secondKeyType"],
                 "properties": {
-                  "phone": { "type": "string" },
-                  "secondKeyType": { "enum": ["booking_ref", "social", "checkin_date_room"] },
-                  "secondKeyValue": { "type": "string" },
-                  "checkinDate": { "type": "string" },
-                  "roomNumber": { "type": "string" }
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/web/checkin/lookup": {
+      "post": {
+        "operationId": "webCheckinLookup",
+        "x-callers": [
+          "landing-bff"
+        ],
+        "summary": "/checkin: phone + one second key → the 4 guide blocks; codes only inside the release window. 5 failures / 15 min / IP → 429.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "booking",
+                    "accessCodes",
+                    "guideBlocks"
+                  ],
+                  "properties": {
+                    "booking": {
+                      "type": "object"
+                    },
+                    "accessCodes": {
+                      "type": "object"
+                    },
+                    "guideBlocks": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error envelope {error:{code,message,request_id,details?}} — Vietnamese message, Cache-Control: private, no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "phone",
+                  "secondKeyType"
+                ],
+                "properties": {
+                  "phone": {
+                    "type": "string"
+                  },
+                  "secondKeyType": {
+                    "enum": [
+                      "booking_ref",
+                      "social",
+                      "checkin_date_room"
+                    ]
+                  },
+                  "secondKeyValue": {
+                    "type": "string"
+                  },
+                  "checkinDate": {
+                    "type": "string"
+                  },
+                  "roomNumber": {
+                    "type": "string"
+                  }
                 }
               }
             }
@@ -281,7 +615,9 @@
     "/internal/v1/web/pulse": {
       "get": {
         "operationId": "waitInventoryPulse",
-        "x-callers": ["landing-bff"],
+        "x-callers": [
+          "landing-bff"
+        ],
         "summary": "Search-page realtime: long-poll the bookings version (?v=…); changed=true → re-run the search.",
         "responses": {
           "200": {
@@ -290,15 +626,188 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["version", "changed"],
-                  "properties": { "version": { "type": "integer" }, "changed": { "type": "boolean" } }
+                  "required": [
+                    "version",
+                    "changed"
+                  ],
+                  "properties": {
+                    "version": {
+                      "type": "integer"
+                    },
+                    "changed": {
+                      "type": "boolean"
+                    }
+                  }
                 }
               }
             }
           },
           "default": {
             "description": "Error envelope {error:{code,message,request_id,details?}} — Vietnamese message, Cache-Control: private, no-store",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/web/sessions/{token}/submit-request": {
+      "post": {
+        "operationId": "submitPartnerRequest",
+        "x-callers": [
+          "landing-bff"
+        ],
+        "summary": "PTN-L \"Gửi yêu cầu\" (partner sessions only; guest session → 400 NOT_A_PARTNER_SESSION; guest info missing → 422 GUEST_INFO_MISSING). Booking Core POST /booking-requests with the partner actor, the guest fields, holdIds of the session (one per segment) and X-EI-Journey-Id; Idempotency-Key derived from session id + session version (a retry after success returns the submitted session). Success → status `request_submitted`, `request` filled, rooms held 30′ by Core. Core 409 / 429 / 422 errors pass through with code + details (HOLD_MISMATCH, HOLD_EXPIRED, DUPLICATE_REQUEST, RATE_LIMITED, …); 409 PRICE_CHANGED keeps the session in `holding` with refreshed partnerPricing (version bumped).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedGuestTotal": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "the guestTotal the partner saw (partnerPricing.guestTotal)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "session"
+                  ],
+                  "properties": {
+                    "session": {
+                      "$ref": "#/components/schemas/SessionView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error envelope {error:{code,message,request_id,details?}} — Vietnamese message, Cache-Control: private, no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/web/sessions/{token}/request": {
+      "get": {
+        "operationId": "getPartnerRequest",
+        "x-callers": [
+          "landing-bff"
+        ],
+        "summary": "PTN-L: fresh Booking Core GET /booking-requests/{id} (partner actor) mapped to the `request` object; the session row is updated (version bumped) when it changed. 404 REQUEST_NOT_FOUND before submit.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "request",
+                    "session"
+                  ],
+                  "properties": {
+                    "request": {
+                      "$ref": "#/components/schemas/PartnerRequest"
+                    },
+                    "session": {
+                      "$ref": "#/components/schemas/SessionView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error envelope {error:{code,message,request_id,details?}} — Vietnamese message, Cache-Control: private, no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/web/sessions/{token}/cancel-request": {
+      "post": {
+        "operationId": "cancelPartnerRequest",
+        "x-callers": [
+          "landing-bff"
+        ],
+        "summary": "PTN-L: the partner withdraws its open request → Booking Core cancel (partner actor; Core releases the holds). expectedVersion = request.version (409 VERSION_CONFLICT / REQUEST_CLOSED passed through).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "expectedVersion"
+                ],
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "session"
+                  ],
+                  "properties": {
+                    "session": {
+                      "$ref": "#/components/schemas/SessionView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error envelope {error:{code,message,request_id,details?}} — Vietnamese message, Cache-Control: private, no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -308,47 +817,377 @@
     "schemas": {
       "Error": {
         "type": "object",
-        "required": ["error"],
+        "required": [
+          "error"
+        ],
         "properties": {
           "error": {
             "type": "object",
-            "required": ["code", "message", "request_id"],
-            "properties": { "code": { "type": "string" }, "message": { "type": "string" }, "request_id": { "type": "string" }, "details": { "type": "object" } }
+            "required": [
+              "code",
+              "message",
+              "request_id"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "request_id": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object"
+              }
+            }
           }
         }
       },
       "SessionView": {
         "type": "object",
         "description": "LSB-2 booking session as the guest (or staff) sees it",
-        "required": ["ref", "channel", "status", "statusLabel", "room", "bookingType", "checkinAt", "checkoutAt", "numGuests", "expiresAt", "serverNow", "remainingSeconds", "amountDue", "paidAmount", "remaining", "version", "timeline", "can"],
+        "required": [
+          "ref",
+          "channel",
+          "status",
+          "statusLabel",
+          "room",
+          "bookingType",
+          "checkinAt",
+          "checkoutAt",
+          "numGuests",
+          "expiresAt",
+          "serverNow",
+          "remainingSeconds",
+          "amountDue",
+          "paidAmount",
+          "remaining",
+          "version",
+          "timeline",
+          "can",
+          "audience",
+          "partner",
+          "partnerPricing",
+          "segments",
+          "request",
+          "journeyId"
+        ],
         "properties": {
-          "ref": { "type": "string" },
-          "channel": { "enum": ["web", "admin", "chat"] },
-          "status": { "type": "string" },
-          "statusLabel": { "type": "string" },
-          "room": { "type": "object" },
-          "bookingType": { "type": "string" },
-          "shift": { "type": ["string", "null"] },
-          "checkinAt": { "type": "string" },
-          "checkoutAt": { "type": "string" },
-          "earlyHours": { "type": "integer" },
-          "lateHours": { "type": "integer" },
-          "numGuests": { "type": "integer" },
-          "expiresAt": { "type": "string" },
-          "serverNow": { "type": "string" },
-          "remainingSeconds": { "type": "integer" },
-          "amountDue": { "type": "integer" },
-          "paidAmount": { "type": "integer" },
-          "remaining": { "type": "integer" },
-          "pricing": { "type": ["object", "null"] },
-          "guest": { "type": ["object", "null"] },
-          "payment": { "type": ["object", "null"] },
-          "bookingId": { "type": ["string", "null"] },
-          "can": { "type": "object" },
-          "timeline": { "type": "array", "items": { "type": "object" } },
-          "version": { "type": "integer" }
+          "ref": {
+            "type": "string"
+          },
+          "channel": {
+            "enum": [
+              "web",
+              "admin",
+              "chat"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "holding | awaiting_payment | payment_claimed | underpaid | confirming | confirmed | expired | cancelled | late_payment | conflict | request_submitted (PTN-L, terminal on the session side)"
+          },
+          "statusLabel": {
+            "type": "string"
+          },
+          "room": {
+            "type": "object"
+          },
+          "bookingType": {
+            "type": "string"
+          },
+          "shift": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checkinAt": {
+            "type": "string"
+          },
+          "checkoutAt": {
+            "type": "string"
+          },
+          "earlyHours": {
+            "type": "integer"
+          },
+          "lateHours": {
+            "type": "integer"
+          },
+          "numGuests": {
+            "type": "integer"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "serverNow": {
+            "type": "string"
+          },
+          "remainingSeconds": {
+            "type": "integer"
+          },
+          "amountDue": {
+            "type": "integer"
+          },
+          "paidAmount": {
+            "type": "integer"
+          },
+          "remaining": {
+            "type": "integer"
+          },
+          "pricing": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "priceNotice": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "PC-2: a promotion ended / changed before the guest paid — the hold was re-priced. { message, oldPayable, newPayable, oldPromotion, newPromotion, reason: PROMOTION_ENDED|PROMOTION_EDITED, at }. Null once paid.",
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "oldPayable": {
+                "type": "integer"
+              },
+              "newPayable": {
+                "type": "integer"
+              },
+              "oldPromotion": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "newPromotion": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "PROMOTION_ENDED",
+                  "PROMOTION_EDITED"
+                ]
+              },
+              "at": {
+                "type": "string"
+              }
+            }
+          },
+          "guest": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "payment": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "bookingId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "can": {
+            "type": "object",
+            "description": "guest: editGuest, claimPaid, cancel · partner: editGuest, claimPaid(false), cancel, submitRequest, cancelRequest"
+          },
+          "timeline": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "version": {
+            "type": "integer"
+          },
+          "audience": {
+            "enum": [
+              "guest",
+              "partner"
+            ]
+          },
+          "partner": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "partnerPricing": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "listPrice",
+              "promotionDiscount",
+              "guestTotal",
+              "commission",
+              "commissionBps"
+            ],
+            "properties": {
+              "listPrice": {
+                "type": "integer"
+              },
+              "promotionDiscount": {
+                "type": "integer"
+              },
+              "guestTotal": {
+                "type": "integer"
+              },
+              "commission": {
+                "type": "integer"
+              },
+              "commissionBps": {
+                "type": "integer"
+              }
+            }
+          },
+          "segments": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "required": [
+                "roomId",
+                "roomName",
+                "checkinAt",
+                "checkoutAt",
+                "price"
+              ],
+              "properties": {
+                "roomId": {
+                  "type": "string"
+                },
+                "roomName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "checkinAt": {
+                  "type": "string"
+                },
+                "checkoutAt": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "integer",
+                  "description": "partner guest total of the segment"
+                }
+              }
+            }
+          },
+          "request": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartnerRequest"
+              }
+            ]
+          },
+          "journeyId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "PartnerRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "ref",
+          "status",
+          "holdUntil",
+          "holdActive",
+          "rejectReason",
+          "bookingCodes",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "reviewing",
+              "approved",
+              "rejected",
+              "cancelled",
+              "expired"
+            ]
+          },
+          "holdUntil": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "holdActive": {
+            "type": "boolean"
+          },
+          "rejectReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "rejected only: the typed reason, else the preset label"
+          },
+          "bookingCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": "integer"
+          }
         }
       }
+    }
+  },
+  "x-partner-identity": {
+    "headers": {
+      "x-ei-actor-role": "partner",
+      "x-ei-actor-id": "integer partner id",
+      "x-ei-actor-name": "URI-encoded display name"
+    },
+    "errors": {
+      "401 UNAUTHENTICATED_PARTNER": "role partner without a valid integer id"
     }
   }
 }
