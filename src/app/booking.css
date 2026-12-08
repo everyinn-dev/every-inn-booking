@@ -251,3 +251,6 @@
 .bk-plan-segs li { display: flex; justify-content: space-between; gap: 8px; }
 .bk-plan-segs li span:last-child { font-variant-numeric: tabular-nums; color: var(--bk-muted); }
 .bk-tag { display: inline-flex; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--bk-page); }
+
+/* PTN-L: small helper line under a field label */
+.bk-field-hint { display: block; font-size: 12px; line-height: 1.4; color: var(--bk-muted, #64748b); margin: 2px 0 4px; }
