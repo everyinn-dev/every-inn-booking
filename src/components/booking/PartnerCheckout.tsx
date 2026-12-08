@@ -130,7 +130,8 @@ export function PartnerForm({ token, session: s, onUpdate, say }: { token: strin
       </label>
       <label className="bk-field">
         <span className="bk-field-label">SĐT khách</span>
-        <input className="bk-input" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={!!errors.phone} placeholder="Không bắt buộc" />
+        <span className="bk-field-hint">Cần SĐT hoặc ít nhất một tài khoản Instagram / Facebook / Zalo để liên hệ khách.</span>
+        <input className="bk-input" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={!!errors.phone} placeholder="0901 234 567" />
         {errors.phone ? <p className="bk-error-text">{errors.phone}</p> : null}
       </label>
       <div className="bk-grid-2">
@@ -145,7 +146,7 @@ export function PartnerForm({ token, session: s, onUpdate, say }: { token: strin
       </div>
       <label className="bk-field">
         <span className="bk-field-label">Zalo</span>
-        <input className="bk-input" value={zalo} onChange={(e) => setZalo(e.target.value)} placeholder="Không bắt buộc" maxLength={120} />
+        <input className="bk-input" value={zalo} onChange={(e) => setZalo(e.target.value)} placeholder="SĐT Zalo / tên" maxLength={120} />
       </label>
       <label className="bk-field">
         <span className="bk-field-label">Ghi chú</span>
