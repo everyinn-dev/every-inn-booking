@@ -23,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <Header showSelfBooking={true} />
-      {partner ? <PartnerBar name={partner.name} requestsUrl={pp.requestsUrl} /> : null}
+      {partner ? <PartnerBar name={partner.name} /> : null}
       <Suspense fallback={<main className="bk-page" />}>
         <SearchPage partner={partner} />
       </Suspense>

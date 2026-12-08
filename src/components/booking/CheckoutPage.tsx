@@ -30,7 +30,7 @@ function useToast(): [string | null, (t: string) => void] {
   return [t, set];
 }
 
-export default function CheckoutPage({ token, initial, requestsUrl = null }: { token: string; initial: SessionView | null; requestsUrl?: string | null }) {
+export default function CheckoutPage({ token, initial }: { token: string; initial: SessionView | null }) {
   const router = useRouter();
   const [toast, say] = useToast();
   const live = useLongPoll<SessionView>({
@@ -124,7 +124,7 @@ export default function CheckoutPage({ token, initial, requestsUrl = null }: { t
           <section>
             {isPartner ? (
               request ? (
-                <PartnerRequestView token={token} session={ps!} requestsUrl={requestsUrl} onUpdate={(n) => live.setData(n as SessionView)} say={say} />
+                <PartnerRequestView token={token} session={ps!} onUpdate={(n) => live.setData(n as SessionView)} say={say} />
               ) : s.status === "holding" ? (
                 <PartnerForm token={token} session={ps!} onUpdate={(n) => live.setData(n as SessionView)} say={say} />
               ) : (

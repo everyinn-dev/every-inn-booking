@@ -10,8 +10,8 @@ import { bookingAccess, fetchPartner, PARTNER_COOKIE, readPartnerCookie, type Bo
 export interface PagePartner {
   access: BookingAccess;
   partner: Partner | null;
-  /** "Yêu cầu của tôi ↗" (Admin partner portal) */
-  requestsUrl: string | null;
+  /** PTN-O "Thu nhập ↗" (Admin partner portal) — the only partner link that still leaves the landing */
+  incomeUrl: string | null;
 }
 
 export async function pagePartner(): Promise<PagePartner> {
@@ -29,7 +29,7 @@ export async function pagePartner(): Promise<PagePartner> {
   }
   const env = await bffEnv();
   const base = (env.ADMIN_PUBLIC_URL ?? process.env?.ADMIN_PUBLIC_URL ?? "").replace(/\/$/, "");
-  return { access: bookingAccess(webOn, partnerOn, !!partner), partner, requestsUrl: base ? `${base}/partner/requests` : null };
+  return { access: bookingAccess(webOn, partnerOn, !!partner), partner, incomeUrl: base ? `${base}/partner/income` : null };
 }
 
 /** "?a=1&b=2" from a Next searchParams object (for the /doi-tac ⇄ /dat-phong hand-off). */
