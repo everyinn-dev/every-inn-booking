@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import SearchPage from "@/components/booking/SearchPage";
-import PartnerBar from "@/components/booking/PartnerBar";
-import { pagePartner, queryString } from "@/lib/server/partnerPage";
+import { webBookingEnabled } from "@/lib/server/bff";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -14,18 +13,13 @@ export const metadata: Metadata = {
   alternates: { canonical: "/dat-phong" },
 };
 
-export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  // PTN-L gating: WEB_BOOKING_ENABLED (guests) / PARTNER_BOOKING_ENABLED (partners, after /doi-tac login)
-  const pp = await pagePartner();
-  if (pp.access === "off") notFound();
-  if (pp.access === "login") redirect(`/doi-tac${queryString(await searchParams)}`);
-  const partner = pp.partner ? { name: pp.partner.name } : null;
+export default async function Page() {
+  if (!(await webBookingEnabled())) notFound();
   return (
     <>
       <Header showSelfBooking={true} />
-      {partner ? <PartnerBar name={partner.name} /> : null}
       <Suspense fallback={<main className="bk-page" />}>
-        <SearchPage partner={partner} />
+        <SearchPage />
       </Suspense>
       <Footer showSelfBooking={true} />
     </>

@@ -13,8 +13,6 @@ import { useLongPoll, useServerCountdown } from "@/shared/booking-kit/live";
 import { LIVE_STATUSES, TIER_LABEL, type Preview, type SessionView } from "@/shared/booking-kit/types";
 import { api, copyText, prefersShareSheet, prepareQrPng, roomMedia, saveQrPng, writeActiveHold } from "@/lib/booking/client";
 import { PREMIER_ROOMS } from "@/data/premierRooms";
-import { PartnerAmounts, PartnerForm, PartnerRequestView, PartnerSegments } from "./PartnerCheckout";
-import type { PartnerSessionView } from "@/lib/booking/partnerView";
 
 // "haven-101" → "101"; Premier ids keep premier-pre0N but the rooms are called S00–S03 (MP-4c)
 const roomNumberOf = (s: SessionView) =>
@@ -39,9 +37,6 @@ export default function CheckoutPage({ token, initial }: { token: string; initia
     pick: (b) => (b as { data?: { session?: SessionView } }).data?.session ?? null,
   });
   const s = live.data;
-  // PTN-L: partner sessions (local widening until booking-kit is resynced)
-  const ps = s as PartnerSessionView | null;
-  const isPartner = ps?.audience === "partner";
   const left = useServerCountdown(s?.expiresAt, s?.serverNow);
   const [editing, setEditing] = useState(false);
   const [sheet, setSheet] = useState<null | "cancel" | "change">(null);
@@ -83,18 +78,7 @@ export default function CheckoutPage({ token, initial }: { token: string; initia
   }
 
   const isLive = LIVE_STATUSES.includes(s.status);
-  const request = ps?.request ?? null;
-  const step = isPartner
-    ? request
-      ? request.status === "approved"
-        ? 3
-        : 2
-      : 1
-    : s.status === "holding" || editing
-      ? 1
-      : s.status === "awaiting_payment" || s.status === "underpaid"
-        ? 2
-        : 3;
+  const step = s.status === "holding" || editing ? 1 : s.status === "awaiting_payment" || s.status === "underpaid" ? 2 : 3;
   const media = roomMedia(roomNumberOf(s));
   const cancel = async () => {
     setSheet(null);
@@ -109,7 +93,7 @@ export default function CheckoutPage({ token, initial }: { token: string; initia
       {isLive ? (
         <div className="bk-timer" data-urgent={left < 120} role="timer" aria-live="off">
           <div className="bk-timer-inner">
-            <span>{s.status === "payment_claimed" ? "Home đang đối soát — phòng vẫn được giữ" : isPartner ? "Đang giữ phòng cho khách của bạn" : "Đang giữ phòng cho bạn"}</span>
+            <span>{s.status === "payment_claimed" ? "Home đang đối soát — phòng vẫn được giữ" : "Đang giữ phòng cho bạn"}</span>
             <b>{mmss(left)}</b>
           </div>
         </div>
@@ -122,15 +106,7 @@ export default function CheckoutPage({ token, initial }: { token: string; initia
         </div>
         <div className="bk-checkout" data-final={!isLive}>
           <section>
-            {isPartner ? (
-              request ? (
-                <PartnerRequestView token={token} session={ps!} onUpdate={(n) => live.setData(n as SessionView)} say={say} />
-              ) : s.status === "holding" ? (
-                <PartnerForm token={token} session={ps!} onUpdate={(n) => live.setData(n as SessionView)} say={say} />
-              ) : (
-                <Ended session={s} />
-              )
-            ) : s.status === "holding" || (editing && s.can.editGuest) ? (
+            {s.status === "holding" || (editing && s.can.editGuest) ? (
               <GuestForm token={token} session={s} onSaved={(n) => (live.setData(n), setEditing(false))} say={say} />
             ) : s.status === "awaiting_payment" || s.status === "underpaid" ? (
               <PaymentPanel token={token} session={s} onUpdate={live.setData} say={say} onEdit={() => setEditing(true)} />
@@ -165,9 +141,8 @@ export default function CheckoutPage({ token, initial }: { token: string; initia
                   <span>{dayOf(s.checkoutAt)}</span>
                 </div>
               </div>
-              {isPartner && ps?.segments?.length ? <PartnerSegments segments={ps.segments} /> : null}
               <hr className="bk-hr" />
-              {isPartner && ps?.partnerPricing ? <PartnerAmounts pricing={ps.partnerPricing} /> : <PriceLines s={s} />}
+              <PriceLines s={s} />
               {s.can.cancel ? (
                 <div className="bk-between" style={{ marginTop: 12 }}>
                   <button type="button" className="bk-link" onClick={() => setSheet("change")}>
@@ -201,11 +176,7 @@ export default function CheckoutPage({ token, initial }: { token: string; initia
           <div className="bk-scrim" onClick={() => setSheet(null)} />
           <div className="bk-sheet" role="dialog" aria-modal="true" aria-labelledby="bk-sheet-title">
             <h3 id="bk-sheet-title">{sheet === "change" ? "Đổi phòng hoặc giờ?" : "Huỷ giữ phòng?"}</h3>
-            <p className="bk-sub">
-              {isPartner
-                ? `Phòng ${s.room.label} sẽ được trả lại ngay cho khách khác.`
-                : `Phòng ${s.room.label} sẽ được trả lại ngay cho khách khác. Nếu bạn đã chuyển khoản, đừng huỷ — bấm “Tôi đã chuyển khoản”.`}
-            </p>
+            <p className="bk-sub">Phòng {s.room.label} sẽ được trả lại ngay cho khách khác. Nếu bạn đã chuyển khoản, đừng huỷ — bấm “Tôi đã chuyển khoản”.</p>
             <div style={{ marginTop: 16 }}>
               <button type="button" className="bk-btn bk-btn-primary bk-btn-block" onClick={() => setSheet(null)}>
                 Tiếp tục giữ phòng

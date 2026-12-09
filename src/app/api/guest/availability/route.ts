@@ -1,5 +1,4 @@
-import { bookingCore, branch2Enabled, fail, ok, readJson } from "@/lib/server/bff";
-import { errorCookies, guardBooking, partnerActorHeaders, withCookies } from "@/lib/server/partnerAuth";
+import { bookingCore, branch2Enabled, fail, guard, ok, readJson } from "@/lib/server/bff";
 import { searchPropertyId } from "@/lib/server/branches";
 import { criteriaStay, parseCriteria } from "@/lib/server/criteria";
 import { storefront } from "@/lib/server/storefront";
@@ -13,11 +12,9 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(req: Request) {
   let requestId = crypto.randomUUID();
-  let cookies: string[] = [];
   try {
-    const g = await guardBooking(req, "SEARCH_RL");
+    const g = await guard(req, "SEARCH_RL");
     requestId = g.requestId;
-    cookies = g.cookies;
     const body = await readJson(req);
     const c = parseCriteria(body);
     const sf = (await storefront(g.env)).value;
@@ -38,10 +35,9 @@ export async function POST(req: Request) {
       ...(roomClass ? { roomClass } : {}),
       ...(propertyId ? { propertyId } : {}),
       ...(stay.bookingType === "overnight" ? { includeAddons: true, includeShiftSummary: true } : {}),
-    }, g.partner ? partnerActorHeaders(g.partner) : undefined);
-    // PTN-L: with the partner actor Core adds price.partnerPricing per room (web price, no fee, commission) — passed through
-    return withCookies(ok({ ...result, criteria: c, shift: stay.shift ?? null, partner: g.partner ? { name: g.partner.name } : null }, requestId), cookies);
+    });
+    return ok({ ...result, criteria: c, shift: stay.shift ?? null }, requestId);
   } catch (err) {
-    return withCookies(fail(err, requestId), [...cookies, ...errorCookies(err)]);
+    return fail(err, requestId);
   }
 }
