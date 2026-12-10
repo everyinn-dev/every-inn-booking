@@ -3,6 +3,7 @@
  * /dat-phong — search → results → pick a room (+ add-on hours) → "Giữ phòng 10 phút".
  * Realtime: the availability pulse (agent-core InventoryPulse DO, long-poll) re-runs the search silently when any
  * channel books / releases a room; changed cards flash. Search state lives in the URL (shareable links).
+ * PTN-P: the same page serves /partner/dat-phong through its channel (URLs, no phone step, commission, split stay).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -11,14 +12,18 @@ import { criteriaToQuery, queryToCriteria, type SearchCriteria } from "@/shared/
 import { dateLabel, stayLabel, timeOf, vnd } from "@/shared/booking-kit/format";
 import { useLongPoll } from "@/shared/booking-kit/live";
 import type { SearchResult, Storefront } from "@/shared/booking-kit/types";
-import { api, newNonce, readActiveHold, writeActiveHold, type ActiveHold } from "@/lib/booking/client";
+import { newNonce, readActiveHold, writeActiveHold, type ActiveHold } from "@/lib/booking/client";
 import SearchBar from "./SearchBar";
 import RoomResultCard, { displayTotal, type Addons } from "./RoomResultCard";
 import PhoneHoldModal, { type HoldConflict } from "./PhoneHoldModal";
+import SplitStayPlans from "./SplitStayPlans";
+import { channelOf, type ChannelId } from "@/features/booking/channel";
+import { commissionText, type PartnerSearchRoom } from "@/lib/booking/partnerView";
 
 type Result = SearchResult & { criteria: SearchCriteria; shift: string | null };
 
-export default function SearchPage() {
+export default function SearchPage({ channel = "guest" }: { channel?: ChannelId } = {}) {
+  const ch = channelOf(channel);
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -37,6 +42,7 @@ export default function SearchPage() {
   const prevAvail = useRef<Map<string, boolean>>(new Map());
 
   useEffect(() => {
+    if (!ch.tracksActiveHold) return;
     setActive(readActiveHold());
     try {
       const ch = new BroadcastChannel("ei-booking");
@@ -45,16 +51,16 @@ export default function SearchPage() {
     } catch {
       return;
     }
-  }, []);
+  }, [ch.tracksActiveHold]);
 
   useEffect(() => {
-    api<Storefront>("GET", "/api/guest/storefront").then((r) => {
+    ch.api<Storefront>("GET", `${ch.apiBase}/storefront`).then((r) => {
       if (r.ok && r.data) {
         setSf(r.data);
         setCriteria((c) => (c.kind === "overnight" && !c.shift ? { ...c, shift: r.data!.overnight.shifts[1]?.code } : c));
       } else setError(r.error?.message ?? null);
     });
-  }, []);
+  }, [ch]);
 
   const search = useCallback(
     async (c: SearchCriteria, opts: { silent?: boolean } = {}) => {
@@ -63,7 +69,7 @@ export default function SearchPage() {
         setLoading(true);
         setError(null);
       }
-      const r = await api<Result>("POST", "/api/guest/availability", c);
+      const r = await ch.api<Result>("POST", `${ch.apiBase}/availability`, c);
       if (!opts.silent) setLoading(false);
       if (!r.ok || !r.data) {
         if (!opts.silent) {
@@ -88,7 +94,7 @@ export default function SearchPage() {
       }
       setResult(r.data);
     },
-    [selected],
+    [selected, ch],
   );
 
   // first search once the storefront (shifts, window) is known
@@ -109,7 +115,7 @@ export default function SearchPage() {
 
   // realtime availability (pulse) → silent re-search
   const pulse = useLongPoll<{ version: number }>({
-    url: (v) => (result ? `/api/guest/pulse?v=${v}` : null),
+    url: (v) => (result ? `${ch.apiBase}/pulse?v=${v}` : null),
     initial: null,
     pick: (b) => ((b as { data?: { version: number } }).data ? { version: (b as { data: { version: number } }).data.version } : null),
     enabled: !!result,
@@ -138,19 +144,19 @@ export default function SearchPage() {
   const handleHoldConfirm = async (phone: string, forceSwitch = false): Promise<{ ok: boolean; conflict?: HoldConflict; error?: string }> => {
     if (!chosen || !result) return { ok: false, error: "Chưa chọn phòng." };
     setHolding(true);
-    const r = await api<{ token: string; session: { room: { label: string }; expiresAt: string } }>("POST", "/api/guest/sessions", {
+    const r = await ch.api<{ token: string; session: { room: { label: string }; expiresAt: string } }>("POST", `${ch.apiBase}/sessions`, {
       ...result.criteria,
       roomId: chosen.room.id,
       early: chosenAddons.early,
       late: chosenAddons.late,
-      phone,
+      ...(ch.holdStep === "phone" ? { phone } : {}),
       ...(forceSwitch ? { forceSwitch: true } : {}),
       clientNonce: newNonce(),
     });
     setHolding(false);
     if (r.ok && r.data) {
-      writeActiveHold({ token: r.data.token, roomLabel: r.data.session.room.label, expiresAt: r.data.session.expiresAt });
-      router.push(`/dat-phong/${r.data.token}`);
+      if (ch.tracksActiveHold) writeActiveHold({ token: r.data.token, roomLabel: r.data.session.room.label, expiresAt: r.data.session.expiresAt });
+      router.push(ch.sessionHref(r.data.token));
       return { ok: true };
     }
     if (r.error?.code === "ANOTHER_SESSION_LIVE" && r.error.details) {
@@ -171,6 +177,19 @@ export default function SearchPage() {
     return { ok: false, error: r.error?.message ?? "Chưa giữ được phòng, bạn thử lại nhé." };
   };
 
+  // PTN-P partner split stay: a chosen plan holds every segment in one partner session
+  const holdPlan = async (segments: { roomId: string; checkinAt: string; checkoutAt: string }[]): Promise<string | null> => {
+    if (!result) return "Chưa có kết quả tìm phòng.";
+    const r = await ch.api<{ token: string }>("POST", `${ch.apiBase}/sessions`, { ...result.criteria, roomId: segments[0]?.roomId, segments, clientNonce: newNonce() });
+    if (r.ok && r.data) {
+      router.push(ch.sessionHref(r.data.token));
+      return null;
+    }
+    return r.error?.message ?? "Chưa giữ được phòng, bạn thử lại nhé.";
+  };
+  const nights =
+    result?.criteria.kind === "dayuse" && result.criteria.out ? Math.round((Date.parse(`${result.criteria.out}T00:00:00Z`) - Date.parse(`${result.criteria.date}T00:00:00Z`)) / 86_400_000) : 0;
+
   const stayText = result
     ? result.criteria.kind === "dayuse"
       ? `${dateLabel(result.criteria.date)} → ${dateLabel(result.criteria.out ?? result.criteria.date)}`
@@ -181,12 +200,12 @@ export default function SearchPage() {
     <main className="bk-page">
       <div className="bk-wrap">
         <h1 className="bk-title">Đặt phòng Every Inn</h1>
-        <p className="bk-sub">Tự nhận phòng 24/7 · Xác nhận ngay khi Home nhận chuyển khoản</p>
+        <p className="bk-sub">{ch.copy.searchSubtitle}</p>
         {active ? (
           <div className="bk-banner bk-banner-info" style={{ marginTop: 12 }}>
             <span>
               Bạn đang giữ <b>{active.roomLabel}</b>.{" "}
-              <Link className="bk-link" href={`/dat-phong/${active.token}`}>
+              <Link className="bk-link" href={ch.sessionHref(active.token)}>
                 Tiếp tục đặt
               </Link>
             </span>
@@ -211,6 +230,9 @@ export default function SearchPage() {
                 </div>
               </div>
             ) : null}
+            {ch.splitStay && result && nights >= 2 ? (
+              <SplitStayPlans criteria={result.criteria} storefront={sf} freeRooms={rooms.filter((r) => r.available).length} onHold={holdPlan} />
+            ) : null}
             <div className="bk-results">
               {loading && !result ? [0, 1, 2].map((i) => <div key={i} className="bk-skeleton" aria-hidden />) : null}
               {rooms.map((r) => (
@@ -225,6 +247,7 @@ export default function SearchPage() {
                     setSelected(r.room.id);
                   }}
                   onSelect={() => setSelected(selected === r.room.id ? null : r.room.id)}
+                  {...(ch.showCommission ? { commission: commissionText((r as PartnerSearchRoom).price?.partnerPricing) } : {})}
                 />
               ))}
             </div>
@@ -252,8 +275,8 @@ export default function SearchPage() {
                 {chosenAddons.late ? ` · +${chosenAddons.late}h muộn` : ""} · tạm tính
               </span>
             </div>
-            <button type="button" className="bk-btn bk-btn-primary" onClick={() => setShowPhoneModal(true)} disabled={holding}>
-              {holding ? "Đang giữ…" : "Giữ phòng 10 phút"}
+            <button type="button" className="bk-btn bk-btn-primary" onClick={() => (ch.holdStep === "phone" ? setShowPhoneModal(true) : void handleHoldConfirm(""))} disabled={holding}>
+              {holding ? "Đang giữ…" : ch.copy.holdButton}
             </button>
           </div>
         </div>

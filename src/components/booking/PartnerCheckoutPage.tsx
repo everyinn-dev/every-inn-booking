@@ -1,0 +1,571 @@
+"use client";
+/**
+ * PTN-P /partner/dat-phong/<token> — the partner books like a web guest, acting as themselves:
+ *   thông tin khách → bill chi tiết → "Thanh toán" (VietQR, auto / owner confirm) | "Request giá khác" (owner ✅/❌ on
+ *   Telegram, 20′, no payment code meanwhile) → đã xác nhận → "Sao chép link check-in".
+ * Realtime: the same long-poll as guests (< 1 s after ✅ / money in). Payment / waiting / ended parts are the guest
+ * components on the partner channel. Every number on the bill comes from the session view (Core numbers).
+ */
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { dayOf, mmss, stayLabel, timeOf, vnd } from "@/shared/booking-kit/format";
+import { useLongPoll, useServerCountdown } from "@/shared/booking-kit/live";
+import { LIVE_STATUSES, type SessionView } from "@/shared/booking-kit/types";
+import { copyText, roomMedia } from "@/lib/booking/client";
+import { absoluteCheckinLink, billRows, bpsLabel, previewCommission, priceRequestText } from "@/lib/booking/partnerView";
+import { newActionKey, partnerChannel as ch } from "@/features/booking/channels/partner";
+import { PREMIER_ROOMS } from "@/data/premierRooms";
+import { Ended, PaymentPanel, useToast, Waiting } from "./CheckoutPage";
+
+type Say = (t: string) => void;
+const roomNumberOf = (s: SessionView) => PREMIER_ROOMS.find((r) => r.id === s.room.id)?.roomNumber ?? (s.room.id.split("-").pop() ?? s.room.id).toUpperCase();
+const sessionUrl = (token: string) => `${ch.apiBase}/sessions/${token}`;
+
+export default function PartnerCheckoutPage({ token, initial }: { token: string; initial: SessionView | null }) {
+  const [toast, say] = useToast();
+  const live = useLongPoll<SessionView>({
+    url: (v) => `${sessionUrl(token)}/live?v=${v}`,
+    initial,
+    pick: (b) => (b as { data?: { session?: SessionView } }).data?.session ?? null,
+  });
+  const s = live.data;
+  const left = useServerCountdown(s?.expiresAt, s?.serverNow);
+  const [editing, setEditing] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [sheet, setSheet] = useState(false);
+
+  // the long-poll cannot tell "logged out" from "offline": ask /me once (a 401 there goes to the login page)
+  useEffect(() => {
+    if (live.online) return;
+    const t = setTimeout(() => void ch.api("GET", `${ch.apiBase}/me`), 1500);
+    return () => clearTimeout(t);
+  }, [live.online]);
+
+  const refresh = async () => {
+    const r = await ch.api<{ session: SessionView }>("GET", sessionUrl(token));
+    if (r.ok && r.data) live.setData(r.data.session);
+  };
+
+  if (!s) {
+    return (
+      <main className="bk-page">
+        <div className="bk-wrap">
+          <div className="bk-card bk-empty">
+            <p className="bk-strong">Không tìm thấy đơn</p>
+            <p className="bk-sub">Đường dẫn đã cũ, không đúng hoặc không thuộc tài khoản của bạn.</p>
+            <Link className="bk-btn bk-btn-primary" style={{ marginTop: 12 }} href={ch.searchHref}>
+              Tìm phòng
+            </Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  const isLive = LIVE_STATUSES.includes(s.status);
+  const pr = s.priceRequest ?? null;
+  const step = s.status === "holding" || editing ? 1 : isLive ? 2 : 3;
+  const media = roomMedia(roomNumberOf(s));
+  const cancel = async () => {
+    setSheet(false);
+    const r = await ch.api<{ session: SessionView }>("DELETE", sessionUrl(token));
+    if (r.ok && r.data) live.setData(r.data.session);
+    else say(r.error?.message ?? "Chưa huỷ được, thử lại nhé.");
+  };
+  const update = (n: SessionView) => live.setData(n);
+
+  let main: React.ReactNode;
+  if (s.status === "holding" || (editing && s.can.editGuest)) {
+    main = <GuestForm token={token} session={s} onSaved={(n) => (update(n), setEditing(false))} say={say} />;
+  } else if (s.status === "underpaid" || (s.status === "awaiting_payment" && paying)) {
+    main = (
+      <>
+        <PaymentPanel token={token} session={s} onUpdate={update} say={say} onEdit={() => setEditing(true)} channel="partner" editLabel="Sửa thông tin khách" />
+        {s.status === "awaiting_payment" ? (
+          <button type="button" className="bk-btn bk-btn-ghost bk-btn-block" onClick={() => setPaying(false)}>
+            ← Xem lại bill
+          </button>
+        ) : null}
+      </>
+    );
+  } else if (s.status === "awaiting_payment") {
+    main = (
+      <div className="bk-card">
+        <h1 className="bk-title" style={{ marginTop: 0 }}>
+          Bill chi tiết
+        </h1>
+        {pr ? <PriceBanner session={s} /> : null}
+        {s.priceNotice ? (
+          <div className="bk-banner bk-banner-warn" role="status">
+            Giá vừa thay đổi: <s>{vnd(s.priceNotice.oldPayable)}</s> → <b>{vnd(s.priceNotice.newPayable)}</b>
+            {s.priceNotice.oldPromotion ? ` (ưu đãi “${s.priceNotice.oldPromotion}” ${s.priceNotice.reason === "PROMOTION_ENDED" ? "đã hết" : "vừa đổi"})` : ""}.
+          </div>
+        ) : null}
+        <BillLines session={s} />
+        <div className="bk-copy-row" style={{ marginTop: 12 }}>
+          <div>
+            <span>Mã chuyển khoản</span>
+            <strong>{s.payment?.reference ?? "—"}</strong>
+          </div>
+          <div style={{ textAlign: "right" }}>
+            <span>Giữ phòng còn</span>
+            <strong>{mmss(left)}</strong>
+          </div>
+        </div>
+        {asking ? (
+          <PriceRequestForm token={token} session={s} onDone={(n) => (n ? update(n) : void refresh(), setAsking(false))} onStale={refresh} onClose={() => setAsking(false)} say={say} />
+        ) : (
+          <div style={{ display: "grid", gap: 8, marginTop: 16 }}>
+            <button type="button" className="bk-btn bk-btn-primary bk-btn-block" onClick={() => setPaying(true)}>
+              Thanh toán {vnd(s.remaining || s.amountDue)}
+            </button>
+            {s.can.requestPrice ? (
+              <button type="button" className="bk-btn bk-btn-outline bk-btn-block" onClick={() => setAsking(true)}>
+                Request giá khác
+              </button>
+            ) : null}
+            {s.can.editGuest ? (
+              <button type="button" className="bk-btn bk-btn-ghost bk-btn-block" onClick={() => setEditing(true)}>
+                Sửa thông tin khách
+              </button>
+            ) : null}
+          </div>
+        )}
+      </div>
+    );
+  } else if (s.status === "price_requested") {
+    main = <PriceWaiting session={s} onCancel={() => setSheet(true)} />;
+  } else if (s.status === "payment_claimed" || s.status === "confirming" || s.status === "late_payment") {
+    main = <Waiting session={s} />;
+  } else if (s.status === "confirmed") {
+    main = <Done session={s} say={say} onRefresh={refresh} />;
+  } else if (pr && (pr.status === "rejected" || pr.status === "expired")) {
+    main = <PriceEnded session={s} />;
+  } else {
+    main = <Ended session={s} channel="partner" />;
+  }
+
+  return (
+    <main className="bk-page">
+      {isLive ? (
+        <div className="bk-timer" data-urgent={left < 120} role="timer" aria-live="off">
+          <div className="bk-timer-inner">
+            <span>{s.status === "payment_claimed" ? "Home đang đối soát — phòng vẫn được giữ" : s.status === "price_requested" ? "Đang chờ chủ duyệt giá — phòng vẫn được giữ" : ch.copy.timerHolding}</span>
+            <b>{mmss(left)}</b>
+          </div>
+        </div>
+      ) : null}
+      <div className="bk-wrap">
+        <div className="bk-steps" aria-hidden>
+          {[1, 2, 3].map((i) => (
+            <span key={i} className="bk-step" data-on={step >= i} />
+          ))}
+        </div>
+        <div className="bk-checkout" data-final={!isLive}>
+          <section>
+            {main}
+            {!live.online ? <p className="bk-help">Mất kết nối — đang thử lại…</p> : null}
+          </section>
+          <aside>
+            <div className="bk-card">
+              <div className="bk-summary">
+                {media.image ? <img src={media.image} alt={s.room.label} /> : <div />}
+                <div>
+                  <div className="bk-strong">{s.room.label}</div>
+                  <div className="bk-small bk-muted">{stayLabel({ bookingType: s.bookingType, shift: s.shift, earlyHours: s.earlyHours, lateHours: s.lateHours, checkinAt: s.checkinAt, checkoutAt: s.checkoutAt })}</div>
+                  <div className="bk-small bk-muted">
+                    {s.numGuests} khách{s.guest?.name ? ` · ${s.guest.name}` : ""}
+                  </div>
+                </div>
+              </div>
+              <div className="bk-times">
+                <div className="bk-time">
+                  <span>Nhận phòng</span>
+                  <strong>{timeOf(s.checkinAt)}</strong>
+                  <span>{dayOf(s.checkinAt)}</span>
+                </div>
+                <div className="bk-time">
+                  <span>Trả phòng</span>
+                  <strong>{timeOf(s.checkoutAt)}</strong>
+                  <span>{dayOf(s.checkoutAt)}</span>
+                </div>
+              </div>
+              {s.segments?.length ? (
+                <div style={{ marginTop: 12 }}>
+                  <div className="bk-section-label">Ghép phòng</div>
+                  <ul className="bk-plan-segs">
+                    {s.segments.map((x, i) => (
+                      <li key={`${x.roomId}-${i}`}>
+                        <span>
+                          {x.roomName ?? x.roomId} · {timeOf(x.checkinAt)} {dayOf(x.checkinAt)} → {timeOf(x.checkoutAt)} {dayOf(x.checkoutAt)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              <hr className="bk-hr" />
+              <div className="bk-amounts" style={{ marginTop: 0 }}>
+                <div className="bk-between" data-kind="total">
+                  <span>Tổng đơn</span>
+                  <span>{vnd(s.amountDue)}</span>
+                </div>
+                {s.commission ? (
+                  <div className="bk-between" data-kind="commission">
+                    <span>Hoa hồng ({bpsLabel(s.commission.bps)})</span>
+                    <span>{vnd(s.commission.amount)}</span>
+                  </div>
+                ) : null}
+              </div>
+              {s.can.cancel ? (
+                <div className="bk-between" style={{ marginTop: 12 }}>
+                  <Link className="bk-link" href={ch.searchHref}>
+                    Tìm phòng khác
+                  </Link>
+                  <button type="button" className="bk-btn bk-btn-danger" style={{ minHeight: 40 }} onClick={() => setSheet(true)}>
+                    Huỷ đơn
+                  </button>
+                </div>
+              ) : null}
+            </div>
+            {s.timeline.length ? (
+              <div className="bk-card">
+                <div className="bk-section-label">Tiến trình</div>
+                <ul className="bk-timeline">
+                  {s.timeline.map((e, i) => (
+                    <li key={`${e.event}-${i}`}>
+                      <span>{e.label}</span>
+                      <time>{timeOf(e.at)}</time>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </aside>
+        </div>
+      </div>
+
+      {sheet ? (
+        <>
+          <div className="bk-scrim" onClick={() => setSheet(false)} />
+          <div className="bk-sheet" role="dialog" aria-modal="true" aria-labelledby="bk-sheet-title">
+            <h3 id="bk-sheet-title">Huỷ đơn này?</h3>
+            <p className="bk-sub">
+              Phòng {s.room.label} sẽ được trả lại ngay cho khách khác.{s.status === "price_requested" ? " Request giá đang chờ cũng được đóng." : " Nếu bạn đã chuyển khoản, đừng huỷ — bấm “Tôi đã chuyển khoản”."}
+            </p>
+            <div style={{ marginTop: 16 }}>
+              <button type="button" className="bk-btn bk-btn-primary bk-btn-block" onClick={() => setSheet(false)}>
+                Tiếp tục giữ phòng
+              </button>
+              <button type="button" className="bk-btn bk-btn-danger bk-btn-block" onClick={cancel}>
+                Huỷ đơn
+              </button>
+            </div>
+          </div>
+        </>
+      ) : null}
+      {toast ? (
+        <div className="bk-toast" role="status">
+          {toast}
+        </div>
+      ) : null}
+    </main>
+  );
+}
+
+// ── bill ────────────────────────────────────────────────────────────────────────────────────
+
+export function BillLines({ session: s }: { session: SessionView }) {
+  return (
+    <div className="bk-bill" aria-label="Bill chi tiết">
+      {billRows(s).map((r, i) => (
+        <div key={`${r.label}-${i}`} className="bk-bill-row" data-kind={r.kind}>
+          <div className="bk-between">
+            <span>{r.label}</span>
+            <span>{r.value}</span>
+          </div>
+          {r.note ? <small>{r.note}</small> : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PriceBanner({ session: s }: { session: SessionView }) {
+  const t = priceRequestText(s.priceRequest!);
+  const cls = t.tone === "success" ? "bk-banner-success" : t.tone === "danger" ? "bk-banner-danger" : t.tone === "info" ? "bk-banner-info" : "";
+  return (
+    <div className={`bk-banner ${cls}`} role="status" style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
+      <b>{t.title}</b>
+      <span>{t.detail}</span>
+    </div>
+  );
+}
+
+// ── step 1: the guest the partner books for ─────────────────────────────────────────────────
+
+function GuestForm({ token, session: s, onSaved, say }: { token: string; session: SessionView; onSaved: (s: SessionView) => void; say: Say }) {
+  const g = s.guest;
+  const [name, setName] = useState(g?.name ?? "");
+  const [phone, setPhone] = useState("");
+  const [social, setSocial] = useState(g?.instagram ?? g?.facebook ?? g?.zalo ?? "");
+  const [eta, setEta] = useState("");
+  const [note, setNote] = useState(g?.note ?? "");
+  const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    const errs: Record<string, string> = {};
+    if (name.trim().length < 2) errs.name = "Nhập tên khách.";
+    const cleanPhone = phone.replace(/\D/g, "").replace(/^84/, "0");
+    if (phone.trim() && !/^0\d{9}$/.test(cleanPhone)) errs.phone = "Số di động Việt Nam 10 số, vd 0906 123 456.";
+    if (!phone.trim() && !social.trim()) errs.phone = "Cần SĐT khách hoặc một tài khoản Zalo / Instagram / Facebook.";
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    setSaving(true);
+    const r = await ch.api<{ session: SessionView }>("PATCH", sessionUrl(token), {
+      guestName: name.trim(),
+      ...(phone.trim() ? { guestPhone: cleanPhone } : {}),
+      ...(social.trim() ? { guestSocial: social.trim() } : {}),
+      numGuests: s.numGuests,
+      ...(eta ? { eta } : {}),
+      ...(note.trim() ? { note: note.trim() } : {}),
+    });
+    setSaving(false);
+    if (r.ok && r.data) return onSaved(r.data.session);
+    const code = r.error?.code;
+    if (code === "INVALID_PHONE" || code === "GUEST_CONTACT_REQUIRED") setErrors({ phone: r.error!.message });
+    else if (code === "VALIDATION_FAILED" && r.error?.details?.field === "guestName") setErrors({ name: r.error.message });
+    say(r.error?.message ?? "Chưa lưu được, thử lại nhé.");
+  };
+
+  return (
+    <form className="bk-card" onSubmit={submit} noValidate>
+      <h1 className="bk-title" style={{ marginTop: 0 }}>
+        Thông tin khách của bạn
+      </h1>
+      <p className="bk-sub">Home dùng thông tin này để liên hệ khách và gửi hướng dẫn nhận phòng. Lưu xong bạn xem bill chi tiết.</p>
+      <label className="bk-field">
+        <span className="bk-field-label">
+          Tên khách <span style={{ color: "var(--bk-danger)" }}>*</span>
+        </span>
+        <input className="bk-input" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!errors.name} placeholder="Nguyễn Văn An" maxLength={120} autoComplete="off" />
+        {errors.name ? <p className="bk-error-text">{errors.name}</p> : null}
+      </label>
+      <label className="bk-field">
+        <span className="bk-field-label">SĐT khách</span>
+        <span className="bk-field-hint">Cần SĐT hoặc ít nhất một tài khoản Zalo / Instagram / Facebook của khách.</span>
+        <input className="bk-input" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={!!errors.phone} placeholder={g?.phoneMasked ? `Đã lưu ${g.phoneMasked} — nhập lại nếu cần` : "0906 123 456"} autoComplete="off" />
+        {errors.phone ? <p className="bk-error-text">{errors.phone}</p> : null}
+      </label>
+      <label className="bk-field">
+        <span className="bk-field-label">Zalo / Instagram / Facebook</span>
+        <input className="bk-input" value={social} onChange={(e) => setSocial(e.target.value)} placeholder="@tenkhach, link Facebook hoặc số Zalo" maxLength={200} autoComplete="off" />
+      </label>
+      <div className="bk-grid-2">
+        <div className="bk-field">
+          <span className="bk-field-label">Số khách</span>
+          <div className="bk-input" aria-readonly style={{ display: "flex", alignItems: "center" }}>
+            {s.numGuests} khách
+          </div>
+          <span className="bk-field-hint">Đổi số khách thì tìm lại phòng.</span>
+        </div>
+        <label className="bk-field">
+          <span className="bk-field-label">Giờ đến dự kiến</span>
+          <input className="bk-input" type="time" step={1800} value={eta} onChange={(e) => setEta(e.target.value)} />
+        </label>
+      </div>
+      <label className="bk-field">
+        <span className="bk-field-label">Ghi chú cho Home</span>
+        <input className="bk-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Vd: khách cần thêm khăn" maxLength={300} />
+      </label>
+      <p className="bk-help">Giá đã gồm ưu đãi công khai — không áp mã ưu đãi / voucher cho đơn partner.</p>
+      <button type="submit" className="bk-btn bk-btn-primary bk-btn-block" style={{ marginTop: 16 }} disabled={saving}>
+        {saving ? "Đang lưu…" : "Xem bill chi tiết"}
+      </button>
+    </form>
+  );
+}
+
+// ── "Request giá khác" ──────────────────────────────────────────────────────────────────────
+
+const digits = (v: string) => Number(v.replace(/\D/g, "").slice(0, 12)) || 0;
+
+function PriceRequestForm({ token, session: s, onDone, onStale, onClose, say }: { token: string; session: SessionView; onDone: (n: SessionView | null) => void; onStale: () => Promise<void>; onClose: () => void; say: Say }) {
+  const [raw, setRaw] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // one Idempotency-Key per user action: kept for a retry of the same (price, note), new once the input changes
+  const action = useRef<{ key: string; sig: string } | null>(null);
+  const price = digits(raw);
+  const bps = s.commission?.bps ?? 1000;
+  const total = s.amountDue;
+  const valid = price > 0 && price < total;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    if (!valid) {
+      setError(`Giá đề xuất phải lớn hơn 0 và nhỏ hơn tổng đơn ${vnd(total)}.`);
+      return;
+    }
+    const sig = `${price}|${note.trim()}|${s.version}`;
+    if (!action.current || action.current.sig !== sig) action.current = { key: newActionKey(), sig };
+    setBusy(true);
+    setError(null);
+    const r = await ch.api<{ session: SessionView }>("POST", `${sessionUrl(token)}/price-request`, { price, ...(note.trim() ? { note: note.trim() } : {}), expectedVersion: s.version, expectedTotal: total }, { "Idempotency-Key": action.current.key });
+    setBusy(false);
+    if (r.ok) {
+      action.current = null;
+      say("Đã gửi request giá — chờ chủ duyệt");
+      return onDone(r.data?.session ?? null);
+    }
+    const code = r.error?.code;
+    if (r.status === 0 || r.status >= 500) {
+      // same key on the next press: a request that did reach agent-core is replayed, never doubled
+      setError(r.error?.message ?? "Chưa gửi được, thử lại nhé.");
+      return;
+    }
+    action.current = null;
+    if (code === "PRICE_OUT_OF_RANGE") return setError(r.error!.message);
+    if (code === "PRICE_CHANGED" || code === "VERSION_CONFLICT") {
+      say("Bill vừa thay đổi — kiểm tra lại giá rồi gửi lại nhé.");
+      await onStale();
+      return;
+    }
+    say(r.error?.message ?? "Chưa gửi được request giá.");
+    if (code === "PRICE_REQUEST_NOT_ALLOWED") {
+      await onStale();
+      onClose();
+    }
+  };
+
+  return (
+    <form className="bk-note" style={{ marginTop: 16 }} onSubmit={submit} noValidate aria-label="Request giá khác">
+      <div className="bk-strong">Request giá khác</div>
+      <p className="bk-small bk-muted">Chủ duyệt trên Telegram trong 20 phút. Trong lúc chờ chưa có mã thanh toán; mỗi đơn chỉ gửi 1 lần.</p>
+      <label className="bk-field">
+        <span className="bk-field-label">Giá bán khách mới (nhỏ hơn {vnd(total)})</span>
+        <input className="bk-input" inputMode="numeric" value={price ? price.toLocaleString("vi-VN").replace(/,/g, ".") : ""} onChange={(e) => setRaw(e.target.value)} placeholder="Vd 500.000" aria-invalid={!!error} />
+      </label>
+      <p className="bk-small" aria-live="polite">
+        {valid ? (
+          <>
+            Hoa hồng mới ≈ <b>{vnd(previewCommission(price, bps))}</b> ({bpsLabel(bps)} của {vnd(price)})
+          </>
+        ) : (
+          `Hoa hồng vẫn là ${bpsLabel(bps)} của giá bán khách.`
+        )}
+      </p>
+      <label className="bk-field">
+        <span className="bk-field-label">Ghi chú cho chủ (không bắt buộc)</span>
+        <input className="bk-input" value={note} onChange={(e) => setNote(e.target.value.slice(0, 200))} maxLength={200} placeholder="Vd: khách quen, ở 3 đêm" />
+      </label>
+      {error ? <p className="bk-error-text">{error}</p> : null}
+      <div className="bk-row" style={{ marginTop: 12 }}>
+        <button type="button" className="bk-btn bk-btn-ghost" onClick={onClose} disabled={busy}>
+          Đóng
+        </button>
+        <button type="submit" className="bk-btn bk-btn-primary" style={{ flex: 1 }} disabled={busy || !valid}>
+          {busy ? "Đang gửi…" : "Gửi request giá"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function PriceWaiting({ session: s, onCancel }: { session: SessionView; onCancel: () => void }) {
+  const pr = s.priceRequest;
+  const left = useServerCountdown(pr?.expiresAt ?? s.expiresAt, s.serverNow);
+  return (
+    <div className="bk-card bk-wait" aria-live="polite">
+      <div className="bk-pulse" aria-hidden />
+      <h1 className="bk-title">Đang chờ chủ duyệt giá</h1>
+      {pr ? (
+        <div className="bk-amounts" style={{ width: "100%" }}>
+          <div className="bk-between">
+            <span>Giá hệ thống</span>
+            <span>{vnd(pr.systemTotal)}</span>
+          </div>
+          <div className="bk-between" data-kind="total">
+            <span>Giá bạn đề xuất</span>
+            <span>{vnd(pr.proposedPrice)}</span>
+          </div>
+          <div className="bk-between" data-kind="commission">
+            <span>Hoa hồng nếu được duyệt</span>
+            <span>{vnd(pr.proposedCommission)}</span>
+          </div>
+        </div>
+      ) : null}
+      <p className="bk-sub">
+        Còn <b>{mmss(left)}</b> — chủ ✅ thì bill đổi sang giá cuối và hiện mã thanh toán; chủ ❌ hoặc hết giờ thì đơn huỷ, phòng được trả lại.
+      </p>
+      <p className="bk-small bk-muted">Chưa có mã thanh toán trong lúc chờ duyệt — đừng chuyển khoản.</p>
+      {s.can.cancel ? (
+        <button type="button" className="bk-btn bk-btn-ghost" onClick={onCancel}>
+          Huỷ đơn
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function PriceEnded({ session: s }: { session: SessionView }) {
+  const t = priceRequestText(s.priceRequest!);
+  return (
+    <div className="bk-card bk-empty">
+      <p className="bk-strong">{t.title}</p>
+      <p className="bk-sub">{t.detail}</p>
+      <Link className="bk-btn bk-btn-primary" style={{ marginTop: 12 }} href={ch.searchHref}>
+        Đặt lại
+      </Link>
+    </div>
+  );
+}
+
+// ── step 3 ──────────────────────────────────────────────────────────────────────────────────
+
+function Done({ session: s, say, onRefresh }: { session: SessionView; say: Say; onRefresh: () => Promise<void> }) {
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
+  const link = origin ? absoluteCheckinLink(origin, s.checkinLink) : null;
+  return (
+    <div className="bk-card bk-done">
+      <div className="bk-done-icon" aria-hidden>
+        ✓
+      </div>
+      <h1 className="bk-title">Đặt phòng thành công!</h1>
+      <p className="bk-sub">
+        Mã đặt phòng <b style={{ color: "var(--c-black)" }}>{s.bookingId}</b>
+      </p>
+      <div style={{ width: "100%", textAlign: "left" }}>
+        <BillLines session={s} />
+      </div>
+      {link ? (
+        <>
+          <button type="button" className="bk-btn bk-btn-primary bk-btn-block" style={{ marginTop: 8 }} onClick={async () => say((await copyText(link)) ? "Đã sao chép link check-in — gửi cho khách nhé" : "Không sao chép được — giữ lâu vào link để copy")}>
+            Sao chép link check-in
+          </button>
+          <p className="bk-small bk-muted" style={{ wordBreak: "break-all" }}>
+            {link}
+          </p>
+          <p className="bk-small bk-muted">Link chỉ có hướng dẫn và mã cửa (hiện trước giờ nhận phòng), không có giá hay hoa hồng.</p>
+        </>
+      ) : (
+        <button type="button" className="bk-btn bk-btn-outline bk-btn-block" style={{ marginTop: 8 }} onClick={() => void onRefresh()}>
+          Link check-in đang được tạo — bấm để tải lại
+        </button>
+      )}
+      <Link className="bk-btn bk-btn-ghost bk-btn-block" href={ch.searchHref}>
+        ＋ Đặt thêm đơn khác
+      </Link>
+      <a className="bk-btn bk-btn-ghost bk-btn-block" href="/partner/don" target="_blank" rel="noopener">
+        Đơn của tôi ↗
+      </a>
+    </div>
+  );
+}

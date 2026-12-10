@@ -5,6 +5,21 @@ const nextConfig: NextConfig = {
 	turbopack: {
 		root: path.resolve(__dirname),
 	},
+	// PTN-P: private surfaces — never indexed, never cached (pages also carry robots noindex metadata)
+	async headers() {
+		const priv = [
+			{ key: "X-Robots-Tag", value: "noindex, nofollow" },
+			{ key: "Cache-Control", value: "private, no-store" },
+			{ key: "Referrer-Policy", value: "no-referrer" },
+		];
+		return [
+			{ source: "/partner", headers: priv },
+			{ source: "/partner/:path*", headers: priv },
+			{ source: "/nhan-phong/:path*", headers: priv },
+			{ source: "/api/partner/:path*", headers: priv },
+			{ source: "/api/checkin-key/:path*", headers: priv },
+		];
+	},
 	images: {
 		remotePatterns: [
 			{

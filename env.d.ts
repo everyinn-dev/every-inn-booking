@@ -14,8 +14,6 @@ interface __BaseEnv_CloudflareEnv {
 	ROOM_PRICING_ENABLED: "true" | "false";
 	PARTNER_BOOKING_ENABLED: "true" | "false";
 	ADMIN_PUBLIC_URL: "https://everyinn-admin-dev.hi-everyinn.workers.dev" | "https://everyinn-admin.hi-everyinn.workers.dev";
-	/** secret (wrangler secret put) — shared with everyinn-admin for /api/partner/phone-check */
-	PARTNER_INTERNAL_SECRET?: string;
 	ADMIN: Fetcher /* everyinn-admin-dev */ | Fetcher /* everyinn-admin */;
 	CDP_CORE: Fetcher /* everyinn-cdp-core-dev */ | Fetcher /* everyinn-cdp-core */;
 	BOOKING_CORE: Fetcher /* everyinn-booking-core-dev */ | Fetcher /* everyinn-booking-core */;

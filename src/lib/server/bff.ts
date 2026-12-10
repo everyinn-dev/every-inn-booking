@@ -20,15 +20,13 @@ export interface BffEnv {
   HOLD_RL?: RateLimit;
   PAID_RL?: RateLimit;
   LOOKUP_RL?: RateLimit;
-  /** PTN-L: partner (sales agent) booking on this landing — login / phone check / identity through Admin */
+  /** PTN-P: partner login / identity (+ signed partner assertion) through Admin — used only by /partner/* */
   ADMIN?: Fetcher;
-  /** PTN-L: partners may book while WEB_BOOKING_ENABLED is off for guests. Fails closed. */
+  /** PTN-P: the /partner channel, independent of WEB_BOOKING_ENABLED (guests). Fails closed. */
   PARTNER_BOOKING_ENABLED?: string;
-  /** PTN-L/PTN-O: public Admin origin for the partner "Thu nhập ↗" link (orders live on the landing) */
+  /** PTN-P: public Admin origin for the partner "Thu nhập ↗" link */
   ADMIN_PUBLIC_URL?: string;
-  /** PTN-L secret shared with everyinn-admin (x-ei-internal on /api/partner/phone-check) */
-  PARTNER_INTERNAL_SECRET?: string;
-  /** PTN-L: 5/min — partner login per IP, partner phone check per IP+phone */
+  /** PTN-P: 5/min per IP — partner login */
   PARTNER_AUTH_RL?: RateLimit;
 }
 
@@ -85,7 +83,7 @@ export async function roomPricingEnabled(): Promise<boolean> {
   return flag === "true";
 }
 
-/** PTN-L: partner booking flag (independent of WEB_BOOKING_ENABLED). Fails closed. */
+/** PTN-P: partner booking flag (independent of WEB_BOOKING_ENABLED). Fails closed. */
 export async function partnerBookingEnabled(): Promise<boolean> {
   const env = await bffEnv();
   const flag = env.PARTNER_BOOKING_ENABLED ?? (typeof process !== "undefined" ? process.env?.PARTNER_BOOKING_ENABLED : undefined);
@@ -122,6 +120,15 @@ export function fail(err: unknown, requestId: string) {
 
 export function clientIp(req: Request): string {
   return req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip") ?? "0.0.0.0";
+}
+
+/**
+ * PTN-P (partner mutations): Origin must be present and same-host; a browser that sends no Origin must at least say
+ * `Sec-Fetch-Site: same-origin`. Server-to-server callers never reach /api/partner/*.
+ */
+export function strictSameOrigin(req: Request): boolean {
+  if (!req.headers.get("origin")) return req.headers.get("sec-fetch-site") === "same-origin";
+  return sameOrigin(req);
 }
 
 export function sameOrigin(req: Request): boolean {
@@ -210,7 +217,7 @@ export const bookingCore = {
     if (res.status === 304) return { status: 304, etag: res.headers.get("etag"), data: null };
     return { status: res.status, etag: res.headers.get("etag"), data: await unwrap<T>(res) };
   },
-  /** `actor` (PTN-L): the logged-in partner's actor headers instead of the web guest actor. */
+  /** `actor` (PTN-P): the partner's actor headers (+ signed assertion) instead of the web guest actor. */
   async post<T>(env: BffEnv, path: string, body: unknown, actor?: Record<string, string>): Promise<T> {
     return unwrap<T>(await call(env.BOOKING_CORE, "https://booking-core.internal", path, { method: "POST", body, headers: actor ?? WEB_ACTOR }));
   },
@@ -222,7 +229,7 @@ export async function agent<T>(env: BffEnv, req: Request, method: string, path: 
     method,
     body,
     timeoutMs: opts.timeoutMs,
-    // PTN-L: a logged-in partner's identity (agent-core isolates partner sessions by it); none for guests
+    // PTN-P: the partner's identity + signed assertion (only from /api/partner/*); none for guests
     headers: { "x-ei-client-ip": clientIp(req), ...(req.headers.get("if-none-match") ? { "if-none-match": req.headers.get("if-none-match")! } : {}), ...(opts.headers ?? {}), ...(opts.actor ?? {}) },
   });
   if (res.status === 304) return { status: 304, data: null, etag: res.headers.get("etag") };

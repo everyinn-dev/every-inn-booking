@@ -4,6 +4,8 @@
  * Realtime: long-poll on the session (agent-core Durable Object) — the page flips < 1 s after ✅ on Telegram.
  * Leaving: "Huỷ", "Đổi phòng" and the browser Back button open a confirmation sheet (room goes back on sale);
  * closing / hiding the tab never cancels (the guest switches to the banking app).
+ * PTN-P: PaymentPanel / Waiting / Ended / LateClaim are shared with /partner/dat-phong/<token> (PartnerCheckoutPage)
+ * through the booking channel (API prefix + links); this page itself is the guest channel only.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -13,12 +15,13 @@ import { useLongPoll, useServerCountdown } from "@/shared/booking-kit/live";
 import { LIVE_STATUSES, TIER_LABEL, type Preview, type SessionView } from "@/shared/booking-kit/types";
 import { api, copyText, prefersShareSheet, prepareQrPng, roomMedia, saveQrPng, writeActiveHold } from "@/lib/booking/client";
 import { PREMIER_ROOMS } from "@/data/premierRooms";
+import { channelOf, type ChannelId } from "@/features/booking/channel";
 
 // "haven-101" → "101"; Premier ids keep premier-pre0N but the rooms are called S00–S03 (MP-4c)
 const roomNumberOf = (s: SessionView) =>
   PREMIER_ROOMS.find((r) => r.id === s.room.id)?.roomNumber ?? (s.room.id.split("-").pop() ?? s.room.id).toUpperCase();
 
-function useToast(): [string | null, (t: string) => void] {
+export function useToast(): [string | null, (t: string) => void] {
   const [t, set] = useState<string | null>(null);
   useEffect(() => {
     if (!t) return;
@@ -413,7 +416,24 @@ function GuestForm({ token, session, onSaved, say }: { token: string; session: S
 
 // ── Step 2: VietQR ──────────────────────────────────────────────────────────────────────────
 
-function PaymentPanel({ token, session: s, onUpdate, say, onEdit }: { token: string; session: SessionView; onUpdate: (s: SessionView) => void; say: (t: string) => void; onEdit: () => void }) {
+export function PaymentPanel({
+  token,
+  session: s,
+  onUpdate,
+  say,
+  onEdit,
+  channel = "guest",
+  editLabel = "Sửa thông tin / mã ưu đãi",
+}: {
+  token: string;
+  session: SessionView;
+  onUpdate: (s: SessionView) => void;
+  say: (t: string) => void;
+  onEdit: () => void;
+  channel?: ChannelId;
+  editLabel?: string;
+}) {
+  const ch = channelOf(channel);
   const [busy, setBusy] = useState(false);
   const [downloadingQr, setDownloadingQr] = useState(false);
   const busyRef = useRef(false);
@@ -458,7 +478,7 @@ function PaymentPanel({ token, session: s, onUpdate, say, onEdit }: { token: str
     busyRef.current = true;
     setBusy(true);
     try {
-      const r = await api<{ session: SessionView }>("POST", `/api/guest/sessions/${token}/paid`, {});
+      const r = await ch.api<{ session: SessionView }>("POST", `${ch.apiBase}/sessions/${token}/paid`, {});
       if (r.ok && r.data) onUpdate(r.data.session);
       else say(r.error?.message ?? "Chưa gửi được, thử lại nhé.");
     } finally {
@@ -538,7 +558,7 @@ function PaymentPanel({ token, session: s, onUpdate, say, onEdit }: { token: str
       </button>
       {s.can.editGuest ? (
         <button type="button" className="bk-btn bk-btn-ghost bk-btn-block" onClick={onEdit}>
-          Sửa thông tin / mã ưu đãi
+          {editLabel}
         </button>
       ) : null}
     </div>
@@ -547,7 +567,7 @@ function PaymentPanel({ token, session: s, onUpdate, say, onEdit }: { token: str
 
 // ── Step 3 ──────────────────────────────────────────────────────────────────────────────────
 
-function Waiting({ session: s }: { session: SessionView }) {
+export function Waiting({ session: s }: { session: SessionView }) {
   const isTopup = s.paidAmount > 0;
   return (
     <div className="bk-card bk-wait" aria-live="polite">
@@ -587,7 +607,8 @@ function Done({ session: s }: { session: SessionView }) {
   );
 }
 
-function Ended({ session: s }: { session: SessionView }) {
+export function Ended({ session: s, channel = "guest" }: { session: SessionView; channel?: ChannelId }) {
+  const ch = channelOf(channel);
   const text: Record<string, string> = {
     expired: "Hết 10 phút giữ phòng nên phòng đã được trả lại. Nếu bạn đã chuyển khoản, bấm nút bên dưới để Home kiểm tra lại cho bạn.",
     cancelled: "Đơn giữ phòng đã huỷ. Cần hỗ trợ bạn nhắn Home nhé.",
@@ -597,21 +618,22 @@ function Ended({ session: s }: { session: SessionView }) {
     <div className="bk-card bk-empty">
       <p className="bk-strong">{s.statusLabel}</p>
       <p className="bk-sub">{text[s.status] ?? ""}</p>
-      <Link className="bk-btn bk-btn-primary" style={{ marginTop: 12 }} href="/dat-phong">
-        Tìm phòng khác
+      <Link className="bk-btn bk-btn-primary" style={{ marginTop: 12 }} href={ch.searchHref}>
+        {ch.copy.findOther}
       </Link>
-      {s.can.claimPaid ? <LateClaim session={s} /> : null}
+      {s.can.claimPaid ? <LateClaim session={s} channel={channel} /> : null}
     </div>
   );
 }
 
-function LateClaim({ session: s }: { session: SessionView }) {
+export function LateClaim({ session: s, channel = "guest" }: { session: SessionView; channel?: ChannelId }) {
+  const ch = channelOf(channel);
   const [sent, setSent] = useState(false);
   const token = typeof window !== "undefined" ? window.location.pathname.split("/").pop() : "";
   return sent ? (
     <p className="bk-help">Home đã nhận thông báo, sẽ kiểm tra và liên hệ bạn.</p>
   ) : (
-    <button type="button" className="bk-btn bk-btn-ghost" onClick={async () => (await api("POST", `/api/guest/sessions/${token}/paid`, {}), setSent(true))}>
+    <button type="button" className="bk-btn bk-btn-ghost" onClick={async () => (await ch.api("POST", `${ch.apiBase}/sessions/${token}/paid`, {}), setSent(true))}>
       Tôi đã chuyển khoản {s.payment ? vnd(s.payment.amount) : ""}
     </button>
   );

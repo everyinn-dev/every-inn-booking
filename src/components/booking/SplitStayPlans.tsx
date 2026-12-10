@@ -1,6 +1,6 @@
 "use client";
 /**
- * PTN-L split stay for partners ("Ghép phòng", Theo ngày ≥ 2 nights) — the landing port of Admin's SplitStayPanel:
+ * PTN-L/PTN-P split stay for partners ("Ghép phòng", Theo ngày ≥ 2 nights) — the landing port of Admin's SplitStayPanel:
  * ≤ 3 Core plans (segments, nights, totals, Khách trả / Hoa hồng); choosing one holds every segment in one partner
  * session. Core is authoritative for every number shown here.
  */
@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { dayOf, timeOf, vnd } from "@/shared/booking-kit/format";
 import type { SearchCriteria } from "@/shared/booking-kit/stay";
 import type { Storefront } from "@/shared/booking-kit/types";
-import { api } from "@/lib/booking/client";
+import { partnerChannel } from "@/features/booking/channels/partner";
 import { planKindLabel, planSegments, showSplitHint, type SplitStayResult } from "@/lib/booking/partnerView";
 
 export default function SplitStayPlans(props: {
@@ -30,7 +30,7 @@ export default function SplitStayPlans(props: {
   useEffect(() => {
     if (!key) return;
     let alive = true;
-    void api<SplitStayResult>("POST", "/api/doi-tac/split-stay", JSON.parse(key)).then((r) => {
+    void partnerChannel.api<SplitStayResult>("POST", `${partnerChannel.apiBase}/split-stay`, JSON.parse(key)).then((r) => {
       if (alive) setAnswer({ key, result: r.ok ? (r.data ?? null) : null, error: r.ok ? null : (r.error?.message ?? "Không tìm được phương án ghép phòng.") });
     });
     return () => {
