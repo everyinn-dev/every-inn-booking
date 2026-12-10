@@ -34,6 +34,7 @@ export const partnerChannel: BookingChannel = {
   tracksActiveHold: false,
   showCommission: true,
   splitStay: true,
+  priceWatch: true,
   api: partnerApi,
   copy: {
     searchSubtitle: "Đặt phòng cho khách của bạn · giá web, hoa hồng hiện trên từng phòng",

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { dayOf, stayLabel, timeOf, vnd } from "@/shared/booking-kit/format";
 import type { PartnerSessionSummary } from "@/shared/booking-kit/types";
 import { partnerChannel as ch } from "@/features/booking/channels/partner";
-import { canContinue, ORDER_TABS, orderTone, type OrderBucket } from "@/lib/booking/partnerView";
+import { ORDER_TABS, orderAction, orderTone, type OrderBucket } from "@/lib/booking/partnerView";
 
 interface Page {
   items: PartnerSessionSummary[];
@@ -67,7 +67,9 @@ export default function PartnerOrders() {
         </div>
         {error ? <div className="bk-banner bk-banner-danger">{error}</div> : null}
         <div className="bk-orders" aria-live="polite">
-          {items.map((o) => (
+          {items.map((o) => {
+            const act = orderAction(o.status);
+            return (
             <article key={o.token} className="bk-order">
               <div className="bk-between">
                 <span className="bk-order-ref">{o.bookingId ?? o.room.label ?? o.ref}</span>
@@ -89,12 +91,13 @@ export default function PartnerOrders() {
                 <span>{o.guestName ? `Khách: ${o.guestName}` : "Chưa nhập khách"}</span>
               </div>
               <div className="bk-row" style={{ marginTop: 4 }}>
-                <a className={`bk-btn ${canContinue(o.status) ? "bk-btn-primary" : "bk-btn-outline"}`} style={{ minHeight: 40, flex: 1 }} href={ch.sessionHref(o.token)}>
-                  {canContinue(o.status) ? "Tiếp tục thanh toán" : "Xem chi tiết"}
+                <a className={`bk-btn ${act.primary ? "bk-btn-primary" : "bk-btn-outline"}`} style={{ minHeight: 40, flex: 1 }} href={ch.sessionHref(o.token)}>
+                  {act.label}
                 </a>
               </div>
             </article>
-          ))}
+            );
+          })}
           {!loading && !items.length && !error ? <div className="bk-empty">Chưa có đơn nào ở mục này.</div> : null}
           {loading ? <div className="bk-skeleton" aria-hidden /> : null}
         </div>

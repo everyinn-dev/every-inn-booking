@@ -4,6 +4,8 @@
  * Realtime: the availability pulse (agent-core InventoryPulse DO, long-poll) re-runs the search silently when any
  * channel books / releases a room; changed cards flash. Search state lives in the URL (shareable links).
  * PTN-P: the same page serves /partner/dat-phong through its channel (URLs, no phone step, commission, split stay).
+ * Partner only (`priceWatch`): promotions edited in Admin do not move the pulse, so the list re-checks silently every
+ * 60 s while the tab is visible and when it becomes visible again (no request while hidden).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -18,7 +20,7 @@ import RoomResultCard, { displayTotal, type Addons } from "./RoomResultCard";
 import PhoneHoldModal, { type HoldConflict } from "./PhoneHoldModal";
 import SplitStayPlans from "./SplitStayPlans";
 import { channelOf, type ChannelId } from "@/features/booking/channel";
-import { commissionText, type PartnerSearchRoom } from "@/lib/booking/partnerView";
+import { commissionText, priceUpdatedText, type PartnerSearchRoom } from "@/lib/booking/partnerView";
 
 type Result = SearchResult & { criteria: SearchCriteria; shift: string | null };
 
@@ -40,6 +42,8 @@ export default function SearchPage({ channel = "guest" }: { channel?: ChannelId 
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [active, setActive] = useState<ActiveHold | null>(null);
   const prevAvail = useRef<Map<string, boolean>>(new Map());
+  const prevPrice = useRef<Map<string, number>>(new Map());
+  const [priceNote, setPriceNote] = useState<{ roomId: string; text: string } | null>(null);
 
   useEffect(() => {
     if (!ch.tracksActiveHold) return;
@@ -79,7 +83,15 @@ export default function SearchPage({ channel = "guest" }: { channel?: ChannelId 
         return;
       }
       const changed = new Set<string>();
+      let note: { roomId: string; text: string } | null = null;
       for (const room of r.data.rooms) {
+        if (ch.priceWatch) {
+          const price = room.price ? (room.price.total ?? room.price.subtotal) : null;
+          const was = prevPrice.current.get(room.room.id);
+          const text = opts.silent && room.room.id === selected && room.available ? priceUpdatedText(was, price) : null;
+          if (text) note = { roomId: room.room.id, text };
+          if (price) prevPrice.current.set(room.room.id, price);
+        }
         const before = prevAvail.current.get(room.room.id);
         if (opts.silent && before !== undefined && before !== room.available) changed.add(room.room.id);
         prevAvail.current.set(room.room.id, room.available);
@@ -92,6 +104,7 @@ export default function SearchPage({ channel = "guest" }: { channel?: ChannelId 
           setToast("Phòng bạn chọn vừa có khách khác giữ — chọn phòng khác nhé.");
         }
       }
+      if (note) setPriceNote(note);
       setResult(r.data);
     },
     [selected, ch],
@@ -110,6 +123,8 @@ export default function SearchPage({ channel = "guest" }: { channel?: ChannelId 
     setSelected(null);
     setAddons({});
     prevAvail.current = new Map();
+    prevPrice.current = new Map();
+    setPriceNote(null);
     search(criteria);
   };
 
@@ -127,6 +142,42 @@ export default function SearchPage({ channel = "guest" }: { channel?: ChannelId 
     if (lastPulse.current && v > lastPulse.current) search(result.criteria, { silent: true });
     lastPulse.current = v;
   }, [pulse.data, result, search]);
+
+  // PTN-P price watch: 60 s while visible + once on becoming visible again (≥ 5 s after the last check)
+  const latest = useRef<{ search: typeof search; criteria: SearchCriteria | null }>({ search, criteria: null });
+  useEffect(() => {
+    latest.current = { search, criteria: result?.criteria ?? null };
+  });
+  const watching = ch.priceWatch && !!result;
+  useEffect(() => {
+    if (!watching) return;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    let last = Date.now();
+    const refresh = () => {
+      const c = latest.current.criteria;
+      if (!c || document.visibilityState !== "visible") return;
+      last = Date.now();
+      void latest.current.search(c, { silent: true });
+    };
+    const start = () => {
+      if (!timer) timer = setInterval(refresh, 60_000);
+    };
+    const stop = () => {
+      if (timer) clearInterval(timer);
+      timer = null;
+    };
+    const onVisibility = () => {
+      if (document.visibilityState !== "visible") return stop();
+      if (Date.now() - last > 5_000) refresh();
+      start();
+    };
+    if (document.visibilityState === "visible") start();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [watching]);
 
   useEffect(() => {
     if (!toast) return;
@@ -156,7 +207,8 @@ export default function SearchPage({ channel = "guest" }: { channel?: ChannelId 
     setHolding(false);
     if (r.ok && r.data) {
       if (ch.tracksActiveHold) writeActiveHold({ token: r.data.token, roomLabel: r.data.session.room.label, expiresAt: r.data.session.expiresAt });
-      router.push(ch.sessionHref(r.data.token));
+      // partner: the checkout compares the total shown here with the held total (Core) → "Giá đã cập nhật …"
+      router.push(ch.priceWatch ? `${ch.sessionHref(r.data.token)}?gia=${Math.round(displayTotal(chosen, chosenAddons))}` : ch.sessionHref(r.data.token));
       return { ok: true };
     }
     if (r.error?.code === "ANOTHER_SESSION_LIVE" && r.error.details) {
@@ -248,6 +300,7 @@ export default function SearchPage({ channel = "guest" }: { channel?: ChannelId 
                   }}
                   onSelect={() => setSelected(selected === r.room.id ? null : r.room.id)}
                   {...(ch.showCommission ? { commission: commissionText((r as PartnerSearchRoom).price?.partnerPricing) } : {})}
+                  {...(ch.priceWatch ? { priceNotice: selected === r.room.id && priceNote?.roomId === r.room.id ? priceNote.text : null } : {})}
                 />
               ))}
             </div>

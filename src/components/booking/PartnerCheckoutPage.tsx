@@ -5,6 +5,8 @@
  *   Telegram, 20′, no payment code meanwhile) → đã xác nhận → "Sao chép link check-in".
  * Realtime: the same long-poll as guests (< 1 s after ✅ / money in). Payment / waiting / ended parts are the guest
  * components on the partner channel. Every number on the bill comes from the session view (Core numbers).
+ * Paid in full but not yet confirmed (owner's ✅ pending) → no pay button / QR / transfer code, a calm "Home đã nhận đủ".
+ * `seenPrice` (`?gia=`) = the total shown on the search page; a different held total shows "Giá đã cập nhật …".
  */
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -12,7 +14,7 @@ import { dayOf, mmss, stayLabel, timeOf, vnd } from "@/shared/booking-kit/format
 import { useLongPoll, useServerCountdown } from "@/shared/booking-kit/live";
 import { LIVE_STATUSES, type SessionView } from "@/shared/booking-kit/types";
 import { copyText, roomMedia } from "@/lib/booking/client";
-import { absoluteCheckinLink, billRows, bpsLabel, previewCommission, priceRequestText } from "@/lib/booking/partnerView";
+import { absoluteCheckinLink, awaitingConfirmAfterPaid, billRows, bpsLabel, heldPriceText, paidFullText, previewCommission, priceRequestError, priceRequestPlaceholder, priceRequestText } from "@/lib/booking/partnerView";
 import { newActionKey, partnerChannel as ch } from "@/features/booking/channels/partner";
 import { PREMIER_ROOMS } from "@/data/premierRooms";
 import { Ended, PaymentPanel, useToast, Waiting } from "./CheckoutPage";
@@ -21,7 +23,7 @@ type Say = (t: string) => void;
 const roomNumberOf = (s: SessionView) => PREMIER_ROOMS.find((r) => r.id === s.room.id)?.roomNumber ?? (s.room.id.split("-").pop() ?? s.room.id).toUpperCase();
 const sessionUrl = (token: string) => `${ch.apiBase}/sessions/${token}`;
 
-export default function PartnerCheckoutPage({ token, initial }: { token: string; initial: SessionView | null }) {
+export default function PartnerCheckoutPage({ token, initial, seenPrice = null }: { token: string; initial: SessionView | null; seenPrice?: number | null }) {
   const [toast, say] = useToast();
   const live = useLongPoll<SessionView>({
     url: (v) => `${sessionUrl(token)}/live?v=${v}`,
@@ -34,6 +36,24 @@ export default function PartnerCheckoutPage({ token, initial }: { token: string;
   const [paying, setPaying] = useState(false);
   const [asking, setAsking] = useState(false);
   const [sheet, setSheet] = useState(false);
+  // the price the partner saw vs the held total (Core) — computed once from the first paint, then `?gia=` is dropped
+  const [heldNotice] = useState(() => heldPriceText(seenPrice, initial?.amountDue));
+  useEffect(() => {
+    if (seenPrice) window.history.replaceState(window.history.state, "", window.location.pathname);
+  }, [seenPrice]);
+
+  // "Mất kết nối" only for a live session, a visible tab and after ≥ 3 s without the long-poll answering
+  const [offlineSeen, setOfflineSeen] = useState(false);
+  const liveNow = !!live.data && LIVE_STATUSES.includes(live.data.status);
+  useEffect(() => {
+    if (live.online || !liveNow) return;
+    const t = setTimeout(() => setOfflineSeen(document.visibilityState === "visible"), 3000);
+    return () => {
+      clearTimeout(t);
+      setOfflineSeen(false);
+    };
+  }, [live.online, liveNow]);
+  const offline = offlineSeen && !live.online && liveNow;
 
   // the long-poll cannot tell "logged out" from "offline": ask /me once (a 401 there goes to the login page)
   useEffect(() => {
@@ -64,6 +84,7 @@ export default function PartnerCheckoutPage({ token, initial }: { token: string;
   }
 
   const isLive = LIVE_STATUSES.includes(s.status);
+  const paidFull = awaitingConfirmAfterPaid(s);
   const pr = s.priceRequest ?? null;
   const step = s.status === "holding" || editing ? 1 : isLive ? 2 : 3;
   const media = roomMedia(roomNumberOf(s));
@@ -76,7 +97,9 @@ export default function PartnerCheckoutPage({ token, initial }: { token: string;
   const update = (n: SessionView) => live.setData(n);
 
   let main: React.ReactNode;
-  if (s.status === "holding" || (editing && s.can.editGuest)) {
+  if (paidFull) {
+    main = <PaidWaiting session={s} />;
+  } else if (s.status === "holding" || (editing && s.can.editGuest)) {
     main = <GuestForm token={token} session={s} onSaved={(n) => (update(n), setEditing(false))} say={say} />;
   } else if (s.status === "underpaid" || (s.status === "awaiting_payment" && paying)) {
     main = (
@@ -151,7 +174,7 @@ export default function PartnerCheckoutPage({ token, initial }: { token: string;
       {isLive ? (
         <div className="bk-timer" data-urgent={left < 120} role="timer" aria-live="off">
           <div className="bk-timer-inner">
-            <span>{s.status === "payment_claimed" ? "Home đang đối soát — phòng vẫn được giữ" : s.status === "price_requested" ? "Đang chờ chủ duyệt giá — phòng vẫn được giữ" : ch.copy.timerHolding}</span>
+            <span>{paidFull ? "Home đã nhận đủ tiền — đang chờ xác nhận đơn" : s.status === "payment_claimed" ? "Home đang đối soát — phòng vẫn được giữ" : s.status === "price_requested" ? "Đang chờ chủ duyệt giá — phòng vẫn được giữ" : ch.copy.timerHolding}</span>
             <b>{mmss(left)}</b>
           </div>
         </div>
@@ -164,8 +187,13 @@ export default function PartnerCheckoutPage({ token, initial }: { token: string;
         </div>
         <div className="bk-checkout" data-final={!isLive}>
           <section>
+            {heldNotice && isLive ? (
+              <div className="bk-banner bk-banner-warn" role="status" style={{ marginBottom: 12 }}>
+                {heldNotice}
+              </div>
+            ) : null}
             {main}
-            {!live.online ? <p className="bk-help">Mất kết nối — đang thử lại…</p> : null}
+            {offline ? <p className="bk-help">Mất kết nối — đang thử lại…</p> : null}
           </section>
           <aside>
             <div className="bk-card">
@@ -292,6 +320,21 @@ export function BillLines({ session: s }: { session: SessionView }) {
   );
 }
 
+function PaidWaiting({ session: s }: { session: SessionView }) {
+  return (
+    <div className="bk-card" aria-live="polite">
+      <h1 className="bk-title" style={{ marginTop: 0 }}>
+        Bill chi tiết
+      </h1>
+      <div className="bk-banner bk-banner-info" role="status" style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
+        <b>{paidFullText(s.paidAmount)}</b>
+        <span>Bạn không cần chuyển thêm. Trang tự cập nhật khi Home xác nhận — không cần tải lại.</span>
+      </div>
+      <BillLines session={s} />
+    </div>
+  );
+}
+
 function PriceBanner({ session: s }: { session: SessionView }) {
   const t = priceRequestText(s.priceRequest!);
   const cls = t.tone === "success" ? "bk-banner-success" : t.tone === "danger" ? "bk-banner-danger" : t.tone === "info" ? "bk-banner-info" : "";
@@ -405,6 +448,7 @@ function PriceRequestForm({ token, session: s, onDone, onStale, onClose, say }: 
   const bps = s.commission?.bps ?? 1000;
   const total = s.amountDue;
   const valid = price > 0 && price < total;
+  const inlineError = priceRequestError(price, total, raw.replace(/\D/g, "").length > 0);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -450,7 +494,8 @@ function PriceRequestForm({ token, session: s, onDone, onStale, onClose, say }: 
       <p className="bk-small bk-muted">Chủ duyệt trên Telegram trong 20 phút. Trong lúc chờ chưa có mã thanh toán; mỗi đơn chỉ gửi 1 lần.</p>
       <label className="bk-field">
         <span className="bk-field-label">Giá bán khách mới (nhỏ hơn {vnd(total)})</span>
-        <input className="bk-input" inputMode="numeric" value={price ? price.toLocaleString("vi-VN").replace(/,/g, ".") : ""} onChange={(e) => setRaw(e.target.value)} placeholder="Vd 500.000" aria-invalid={!!error} />
+        <input className="bk-input" inputMode="numeric" value={price ? price.toLocaleString("vi-VN").replace(/,/g, ".") : ""} onChange={(e) => setRaw(e.target.value)} placeholder={priceRequestPlaceholder(total)} aria-invalid={!!(error || inlineError)} />
+        {inlineError ? <p className="bk-error-text">{inlineError}</p> : null}
       </label>
       <p className="bk-small" aria-live="polite">
         {valid ? (
@@ -465,7 +510,7 @@ function PriceRequestForm({ token, session: s, onDone, onStale, onClose, say }: 
         <span className="bk-field-label">Ghi chú cho chủ (không bắt buộc)</span>
         <input className="bk-input" value={note} onChange={(e) => setNote(e.target.value.slice(0, 200))} maxLength={200} placeholder="Vd: khách quen, ở 3 đêm" />
       </label>
-      {error ? <p className="bk-error-text">{error}</p> : null}
+      {error && !inlineError ? <p className="bk-error-text">{error}</p> : null}
       <div className="bk-row" style={{ marginTop: 12 }}>
         <button type="button" className="bk-btn bk-btn-ghost" onClick={onClose} disabled={busy}>
           Đóng

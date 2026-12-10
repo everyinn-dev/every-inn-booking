@@ -1,13 +1,13 @@
 "use client";
 /**
- * PTN-P bar on /partner/* only: name · "Phiên hết lúc HH:MM" · Đơn của tôi ↗ · Thu nhập ↗ · Đăng xuất.
+ * PTN-P bar on /partner/* only: name · "Phiên hết lúc HH:MM [ngày mai | T6, 11/12]" (UTC+7) · Đơn của tôi ↗ · Thu nhập ↗ · Đăng xuất.
  * At the absolute end of the 24 h login the page goes to /partner?expired=1 (no polling: one timer).
  */
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { timeOf } from "@/shared/booking-kit/format";
 import { api } from "@/lib/booking/client";
 import { partnerLoginHref } from "@/features/booking/channels/partner";
+import { sessionEndsLabel } from "@/lib/booking/partnerView";
 
 export default function PartnerBar({ name, sessionExpiresAt, incomeUrl, ordersLink = true }: { name: string; sessionExpiresAt: string | null; incomeUrl: string | null; ordersLink?: boolean }) {
   const [busy, setBusy] = useState(false);
@@ -35,7 +35,7 @@ export default function PartnerBar({ name, sessionExpiresAt, incomeUrl, ordersLi
       <div className="bk-partner-bar-inner">
         <span>
           Đối tác: <b>{name}</b>
-          {sessionExpiresAt ? <span className="bk-muted"> · Phiên hết lúc {timeOf(sessionExpiresAt)}</span> : null}
+          {sessionExpiresAt ? <span className="bk-muted" suppressHydrationWarning> · Phiên hết lúc {sessionEndsLabel(sessionExpiresAt)}</span> : null}
         </span>
         <span className="bk-partner-bar-links">
           {ordersLink ? (
