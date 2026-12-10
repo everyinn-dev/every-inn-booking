@@ -8,7 +8,6 @@ import { vnd } from "@/shared/booking-kit/format";
 import type { AddonOption, SearchRoom } from "@/shared/booking-kit/types";
 import { roomMedia } from "@/lib/booking/client";
 import { BRANCH_NAME } from "@/data/branches";
-import { commissionText, type PartnerSearchRoom } from "@/lib/booking/partnerView";
 
 const CLASS_NAME: Record<string, string> = { haven: "Haven", signature: "Signature", premier: "Premier" };
 
@@ -48,7 +47,7 @@ function Chips(props: { options: AddonOption[]; value: number; onPick: (h: numbe
   );
 }
 
-export default function RoomResultCard(props: { room: SearchRoom; selected: boolean; addons: Addons; onAddons: (a: Addons) => void; onSelect: () => void; fresh?: boolean }) {
+export default function RoomResultCard(props: { room: SearchRoom; selected: boolean; addons: Addons; onAddons: (a: Addons) => void; onSelect: () => void; fresh?: boolean; commission?: string | null }) {
   const { room: r, selected, addons } = props;
   const m = roomMedia(r.room.roomNumber);
   const busy = !r.available;
@@ -81,10 +80,8 @@ export default function RoomResultCard(props: { room: SearchRoom; selected: bool
             {promo ? <em>−{vnd(promo.discount)}</em> : null}
           </div>
         ) : null}
-        {/* PTN-L: partners see the same web price + their commission (Core partnerPricing) */}
-        {r.price && !busy && (r as PartnerSearchRoom).price?.partnerPricing ? (
-          <span className="bk-commission">{commissionText((r as PartnerSearchRoom).price!.partnerPricing)}</span>
-        ) : null}
+        {/* PTN-P partner channel: "Hoa hồng của bạn: …" (Core partnerPricing); never passed on the guest channel */}
+        {props.commission && r.price && !busy ? <span className="bk-commission">{props.commission}</span> : null}
         {a && !busy && (a.earlyCheckinOptions.length || a.lateCheckoutOptions.length) ? (
           <div className="bk-addons">
             <Chips label="Nhận phòng sớm" options={a.earlyCheckinOptions} value={addons.early} onPick={(h) => props.onAddons({ ...addons, early: h })} />

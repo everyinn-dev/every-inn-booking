@@ -1,59 +1,20 @@
 /**
- * PTN-L — partner view of the booking flow (pure, shared by the components and the tests).
- * LOCAL WIDENING of booking-kit's SessionView / SearchRoom (the synced copies in src/shared/booking-kit must not be
- * edited here): the docs repo will add `request_submitted` + the partner fields to booking-kit/types.ts and resync —
- * then these extensions can be dropped.
+ * PTN-P — partner view helpers (pure: shared by the /partner components and the Node tests). Every number comes
+ * from Core / agent-core; the only local arithmetic is the commission PREVIEW while typing a requested price
+ * (agent-core / Core compute the real one).
  */
 import { timeOf, vnd } from "@/shared/booking-kit/format";
-import type { SearchRoom, SessionStatus, SessionView } from "@/shared/booking-kit/types";
+import type { PartnerBill, PriceRequestView, SearchRoom, SessionView } from "@/shared/booking-kit/types";
 
 export interface PartnerPricing {
   listPrice: number;
   promotionDiscount: number;
-  serviceFee?: number;
-  serviceFeeBps?: number;
   guestTotal: number;
   commission: number;
   commissionBps: number;
 }
 
-export type PartnerRequestStatus = "pending" | "reviewing" | "approved" | "rejected" | "cancelled" | "expired";
-
-export interface PartnerRequest {
-  id: string;
-  ref: string;
-  status: PartnerRequestStatus;
-  holdUntil: string | null;
-  holdActive: boolean;
-  rejectReason: string | null;
-  bookingCodes: string[];
-  version: number;
-}
-
-export interface SessionSegment {
-  roomId: string;
-  roomName: string;
-  checkinAt: string;
-  checkoutAt: string;
-  price: number;
-}
-
-/** TODO(booking-kit): `request_submitted` is added by the docs repo; widened locally until the resync. */
-export type AnySessionStatus = SessionStatus | "request_submitted";
-
-export type PartnerSessionView = Omit<SessionView, "status"> & {
-  status: AnySessionStatus;
-  audience?: "guest" | "partner";
-  partner?: { name: string } | null;
-  partnerPricing?: PartnerPricing | null;
-  segments?: SessionSegment[] | null;
-  request?: PartnerRequest | null;
-  journeyId?: string | null;
-};
-
 export type PartnerSearchRoom = SearchRoom & { price: (NonNullable<SearchRoom["price"]> & { partnerPricing?: PartnerPricing | null }) | null };
-
-export const isPartnerSession = (s: { audience?: string } | null | undefined) => s?.audience === "partner";
 
 /** "10%" from basis points (1000 → "10%", 750 → "7,5%"). */
 export function bpsLabel(bps: number): string {
@@ -66,38 +27,94 @@ export function commissionText(p: PartnerPricing | null | undefined): string | n
   return p ? `Hoa hồng của bạn: ${vnd(p.commission)}` : null;
 }
 
-/** The amounts box lines (Giá web / promotion / Tổng khách trả / Hoa hồng). */
-export function partnerAmountLines(p: PartnerPricing): { label: string; value: string; kind?: "discount" | "total" | "commission" }[] {
-  const lines: { label: string; value: string; kind?: "discount" | "total" | "commission" }[] = [{ label: "Giá web", value: vnd(p.listPrice) }];
-  if (p.promotionDiscount > 0) lines.push({ label: "Ưu đãi đang áp dụng", value: `−${vnd(p.promotionDiscount)}`, kind: "discount" });
-  if ((p.serviceFee ?? 0) > 0) lines.push({ label: "Phí dịch vụ", value: vnd(p.serviceFee ?? 0) });
-  lines.push({ label: "Tổng khách trả", value: vnd(p.guestTotal), kind: "total" });
-  lines.push({ label: `Hoa hồng của bạn (${bpsLabel(p.commissionBps)})`, value: vnd(p.commission), kind: "commission" });
-  return lines;
+/** Preview only (same rule as agent-core: bps of the price, rounded to 1 000đ). */
+export const previewCommission = (price: number, bps: number) => (price > 0 ? Math.round((price * bps) / 10_000 / 1000) * 1000 : 0);
+
+export const DEFAULT_COMMISSION_NOTE = "Hoa hồng hoàn sau khi khách trả phòng, xem mục Thu nhập; đơn huỷ / no-show không tính.";
+
+export interface BillRow {
+  label: string;
+  value: string;
+  kind?: "head" | "discount" | "surcharge" | "total" | "pay" | "commission" | "muted";
+  note?: string;
 }
 
-export const REQUEST_OPEN: PartnerRequestStatus[] = ["pending", "reviewing"];
+const KIND: Record<string, string> = { hourly: "Theo giờ", overnight: "Qua đêm", dayuse: "Theo ngày" };
 
-/** Headline + detail of the request status view. */
-export function requestStatusText(r: PartnerRequest): { title: string; detail: string; tone: "info" | "success" | "danger" | "muted" } {
-  switch (r.status) {
+function shortDay(iso: string) {
+  const d = new Date(Date.parse(iso) + 7 * 3_600_000);
+  return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+/**
+ * The detailed bill: per segment (room, times, type, list price, its lines, promotion), surcharges, TOTAL, what the
+ * partner pays now (= the total), the commission. An approved price shows the system total next to it.
+ */
+export function billRows(s: Pick<SessionView, "amountDue" | "paidAmount" | "remaining"> & { bill?: PartnerBill | null; commission?: { bps: number; amount: number; note: string } }): BillRow[] {
+  const b = s.bill;
+  const rows: BillRow[] = [];
+  if (b) {
+    for (const seg of b.segments) {
+      rows.push({ label: seg.roomLabel, value: "", kind: "head", note: `${KIND[seg.bookingType] ?? seg.bookingType} · ${timeOf(seg.checkinAt)} ${shortDay(seg.checkinAt)} → ${timeOf(seg.checkoutAt)} ${shortDay(seg.checkoutAt)}` });
+      const lines = seg.lines.length ? seg.lines : [{ code: "base", label: "Giá niêm yết", amount: seg.listPrice }];
+      for (const l of lines) rows.push({ label: l.label, value: vnd(l.amount) });
+      if (seg.promotion && seg.promotion.discount > 0) rows.push({ label: seg.promotion.name, value: `−${vnd(seg.promotion.discount)}`, kind: "discount", note: "Ưu đãi công khai đang áp dụng" });
+    }
+    for (const x of b.surcharges) rows.push({ label: x.label, value: vnd(x.amount), kind: "surcharge" });
+    if (b.priceOverride) {
+      rows.push({ label: "Giá hệ thống", value: vnd(b.priceOverride.systemTotal), kind: "muted" });
+      rows.push({ label: "Giá chủ đã duyệt", value: vnd(b.priceOverride.price), kind: "discount" });
+    }
+  }
+  rows.push({ label: "Tổng đơn (giá bán khách)", value: vnd(b?.total ?? s.amountDue), kind: "total" });
+  if (s.paidAmount > 0) rows.push({ label: "Đã nhận", value: vnd(s.paidAmount) });
+  const topUp = s.paidAmount > 0 && s.remaining > 0;
+  rows.push({ label: topUp ? "Bạn chuyển thêm" : "Bạn thanh toán ngay", value: vnd(topUp ? s.remaining : s.amountDue), kind: "pay" });
+  if (s.commission) rows.push({ label: `Hoa hồng bạn nhận (${bpsLabel(s.commission.bps)})`, value: vnd(s.commission.amount), kind: "commission", note: s.commission.note || DEFAULT_COMMISSION_NOTE });
+  return rows;
+}
+
+/** The price-request banner (waiting / approved / rejected / expired). */
+export function priceRequestText(pr: PriceRequestView): { title: string; detail: string; tone: "info" | "success" | "danger" | "muted" } {
+  switch (pr.status) {
     case "pending":
-    case "reviewing":
-      return {
-        title: r.status === "reviewing" ? "Chủ nhà đang xem yêu cầu" : "Đã gửi — chờ chủ nhà duyệt",
-        detail: r.holdActive && r.holdUntil ? `Đang giữ phòng tới ${timeOf(r.holdUntil)}` : "Đã thả giữ phòng — chủ nhà vẫn có thể duyệt nếu còn phòng",
-        tone: "info",
-      };
+      return { title: `Đang chờ chủ duyệt giá ${vnd(pr.proposedPrice)}`, detail: `Phòng được giữ tới ${timeOf(pr.expiresAt)}. Chưa có mã thanh toán cho tới khi chủ trả lời.`, tone: "info" };
     case "approved":
-      return { title: `✅ Đã tạo đơn ${r.bookingCodes.join(", ")}`.trim(), detail: "Khách thanh toán trực tiếp cho khách sạn.", tone: "success" };
+      return { title: `Chủ đã duyệt giá ${vnd(pr.proposedPrice)}`, detail: "Bill đã cập nhật giá cuối — bạn thanh toán để chốt phòng.", tone: "success" };
     case "rejected":
-      return { title: `❌ Từ chối: ${r.rejectReason?.trim() || "chủ nhà không nhận yêu cầu này"}`, detail: "Bạn có thể đặt lại phòng hoặc giờ khác.", tone: "danger" };
+      return { title: "Chủ không duyệt giá đề xuất", detail: pr.reason?.trim() ? `Lý do: ${pr.reason.trim()}` : "Đơn đã huỷ và phòng đã được trả lại.", tone: "danger" };
     case "expired":
-      return { title: "Yêu cầu đã hết hạn", detail: "Chủ nhà chưa duyệt kịp. Bạn đặt lại nhé.", tone: "muted" };
+      return { title: "Chủ chưa phản hồi kịp", detail: "Hết 20 phút chờ duyệt nên phòng đã được trả lại.", tone: "muted" };
     case "cancelled":
-      return { title: "Bạn đã huỷ yêu cầu", detail: "Phòng đã được trả lại.", tone: "muted" };
+      return { title: "Request giá đã đóng", detail: pr.reason?.trim() || "Đơn đã huỷ.", tone: "muted" };
   }
 }
+
+/** Absolute check-in link from agent-core's `/nhan-phong/<key>` path (null for anything else). */
+export function absoluteCheckinLink(origin: string, path: string | null | undefined): string | null {
+  if (!path || !/^\/nhan-phong\/[A-Za-z0-9_-]{22}$/.test(path)) return null;
+  return `${origin.replace(/\/$/, "")}${path}`;
+}
+
+// ── "Đơn của tôi" ─────────────────────────────────────────────────────────────────────────────
+
+export type OrderBucket = "active" | "confirmed" | "ended";
+export const ORDER_TABS: { id: OrderBucket; label: string }[] = [
+  { id: "active", label: "Đang xử lý" },
+  { id: "confirmed", label: "Đã xác nhận" },
+  { id: "ended", label: "Đã kết thúc" },
+];
+
+export function orderTone(status: string): "warn" | "info" | "success" | "danger" | "muted" {
+  if (status === "confirmed") return "success";
+  if (status === "price_requested" || status === "payment_claimed" || status === "confirming") return "info";
+  if (status === "holding" || status === "awaiting_payment" || status === "underpaid" || status === "late_payment") return "warn";
+  if (status === "conflict") return "danger";
+  return "muted";
+}
+
+/** "Tiếp tục thanh toán" only while the partner still has something to do. */
+export const canContinue = (status: string) => status === "holding" || status === "awaiting_payment" || status === "underpaid" || status === "price_requested";
 
 // ── split stay (Core SPL-1, partner pricing per plan) ──────────────────────────────────────────
 
@@ -124,5 +141,5 @@ export const showSplitHint = (r: { continuousAvailable?: number } | null | undef
 
 export const planKindLabel = (p: SplitStayPlan) => (p.kind === "same_class" ? "Cùng hạng phòng" : "Đổi hạng phòng");
 
-/** Body segments for POST /api/guest/sessions from a chosen plan. */
+/** Body segments for POST /api/partner/sessions from a chosen plan. */
 export const planSegments = (p: SplitStayPlan) => p.segments.map((s) => ({ roomId: s.room.id, checkinAt: s.checkinAt, checkoutAt: s.checkoutAt }));

@@ -1,0 +1,405 @@
+/**
+ * PTN-P — the private /partner channel of the landing BFF, and proof the guest flow is untouched:
+ *  - guest routes never call ADMIN and never send partner headers (guest path = pre-PTN-L)
+ *  - requirePartner(): cookie missing / JWT expired → 401 (+ clear), cached assertion reused, near-expiry → Admin /me
+ *    refresh (+ Set-Cookie ≤ 120 s), Admin 401 → both cookies cleared, Admin down → 503, actor headers forwarded
+ *  - strict same-origin on mutations, flag off → 404, login (generic 401, cookies, rate limit), logout
+ *  - "Request giá khác" validation + Idempotency-Key, partner guest form rules, one retry on PARTNER_ASSERTION_INVALID
+ *  - /nhan-phong check-in key route, robots / noindex, /doi-tac gone, pure bill helpers
+ */
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { beforeEach, describe, it } from "node:test";
+import { setBffTestEnv } from "../src/lib/server/bff.ts";
+import { resetStorefrontCache } from "../src/lib/server/storefront.ts";
+import { mockAgentCore, mockBookingCore } from "../src/lib/server/devMock.ts";
+import { parsePartnerGuest, parsePriceRequest, safePartnerNext } from "../src/lib/server/channels/partner.ts";
+import { absoluteCheckinLink, billRows, previewCommission, priceRequestText } from "../src/lib/booking/partnerView.ts";
+import robots from "../src/app/robots.ts";
+import * as guestAvailability from "../src/app/api/guest/availability/route.ts";
+import * as guestSessions from "../src/app/api/guest/sessions/route.ts";
+import * as guestSession from "../src/app/api/guest/sessions/[token]/route.ts";
+import * as pLogin from "../src/app/api/partner/login/route.ts";
+import * as pLogout from "../src/app/api/partner/logout/route.ts";
+import * as pMe from "../src/app/api/partner/me/route.ts";
+import * as pAvailability from "../src/app/api/partner/availability/route.ts";
+import * as pSession from "../src/app/api/partner/sessions/[token]/route.ts";
+import * as pPrice from "../src/app/api/partner/sessions/[token]/price-request/route.ts";
+import * as pOrders from "../src/app/api/partner/orders/route.ts";
+import * as checkinKey from "../src/app/api/checkin-key/[key]/route.ts";
+
+const ORIGIN = "https://saigonliving.test";
+const TOKEN = "A".repeat(43);
+const KEY = "k".repeat(22);
+const now = () => Math.floor(Date.now() / 1000);
+const b64u = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+const jwt = (over = {}) => `${b64u({ alg: "HS256" })}.${b64u({ sub: 42, exp: now() + 3600, ...over })}.c2lnbmF0dXJlLXNpZw`;
+const assertion = (over = {}) => `v1.${b64u({ v: 1, pid: 42, name: "Lan Sales", epoch: 0, iat: now(), exp: now() + 120, aud: "ei-core", ...over })}.${"s".repeat(43)}`;
+const cookie = (j = jwt(), a = assertion()) => [j ? `ei_partner=${j}` : null, a ? `ei_partner_as=${a}` : null].filter(Boolean).join("; ");
+
+const calls = [];
+function recording(fetcher, label) {
+  return {
+    async fetch(input) {
+      const r = input instanceof Request ? input : new Request(input);
+      const body = r.method === "GET" ? null : await r.clone().json().catch(() => null);
+      calls.push({ label, method: r.method, path: new URL(r.url).pathname + new URL(r.url).search, headers: Object.fromEntries(r.headers), body });
+      return fetcher.fetch(r);
+    },
+  };
+}
+const json = (status, body, headers = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+
+/** Admin fake: login + /api/partner/me + logout. `mode` = ok | revoked | down | throw */
+let adminMode = "ok";
+let loginRole = "partner";
+const fakeAdmin = {
+  async fetch(r) {
+    const path = new URL(r.url).pathname;
+    if (adminMode === "throw") throw new Error("binding down");
+    if (adminMode === "down") return json(503, { error: { code: "ASSERTION_KEY_MISSING" } });
+    if (path === "/api/auth/login") {
+      const b = await r.json();
+      if (b.password !== "dung-mat-khau") return json(401, { error: "Sai thông tin đăng nhập" });
+      return json(200, { staff: { id: 42, role: loginRole } }, { "set-cookie": `everyinn_admin_session=${jwt()}; Path=/; HttpOnly` });
+    }
+    if (path === "/api/partner/me") {
+      if (adminMode === "revoked") return json(401, { error: { code: "SESSION_REVOKED" } });
+      return json(200, { id: 42, name: "Lan Sales", phoneLast4: "6789", sessionExpiresAt: new Date((now() + 3600) * 1000).toISOString(), assertion: assertion(), assertionExpiresAt: new Date((now() + 120) * 1000).toISOString() });
+    }
+    if (path === "/api/partner/logout") return json(200, { ok: true });
+    return json(404, {});
+  },
+};
+
+/** agent-core fake for /partner routes: echoes what it got; `agentReply` overrides one call. */
+let agentReply = null;
+const fakeAgent = {
+  async fetch(r) {
+    if (agentReply) {
+      const x = agentReply;
+      agentReply = typeof x === "function" ? x : null;
+      const out = typeof x === "function" ? x(r) : x;
+      if (out) return out;
+    }
+    const url = new URL(r.url);
+    if (url.pathname.startsWith("/internal/v1/web/checkin/key/")) {
+      return json(200, { booking: { code: "EI-1", roomLabel: "Haven 101", checkinAt: "2026-12-20T07:00:00.000Z", checkoutAt: "2026-12-21T05:00:00.000Z", status: "confirmed" }, guide: {}, codes: null, codesVisibleFrom: "2026-12-20T01:00:00.000Z" });
+    }
+    if (url.pathname === "/internal/v1/web/partner/sessions") return json(200, { items: [], nextCursor: null });
+    return json(r.method === "POST" ? 201 : 200, { token: TOKEN, status: "awaiting_payment", version: 3 });
+  },
+};
+
+let limited = new Set();
+const limiter = (name) => ({ limit: async () => ({ success: !limited.has(name) }) });
+function env(extra = {}) {
+  return {
+    BOOKING_CORE: recording(mockBookingCore(), "booking"),
+    AGENT_CORE: recording(fakeAgent, "agent"),
+    ADMIN: recording(fakeAdmin, "admin"),
+    WEB_BOOKING_ENABLED: "true",
+    PARTNER_BOOKING_ENABLED: "true",
+    ADMIN_PUBLIC_URL: "https://admin.example.test",
+    SEARCH_RL: limiter("SEARCH_RL"),
+    HOLD_RL: limiter("HOLD_RL"),
+    PAID_RL: limiter("PAID_RL"),
+    LOOKUP_RL: limiter("LOOKUP_RL"),
+    PARTNER_AUTH_RL: limiter("PARTNER_AUTH_RL"),
+    ...extra,
+  };
+}
+const req = (method, path, { body, headers = {}, cookies = cookie(), origin = ORIGIN } = {}) =>
+  new Request(`${ORIGIN}${path}`, {
+    method,
+    headers: { ...(origin ? { origin } : {}), "cf-connecting-ip": "203.0.113.9", ...(cookies ? { cookie: cookies } : {}), ...(body ? { "content-type": "application/json" } : {}), ...headers },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+const tctx = (token = TOKEN) => ({ params: Promise.resolve({ token }) });
+const nextNight = () => new Date(Date.now() + 7 * 3600_000 + 3 * 86_400_000).toISOString().slice(0, 10);
+const setCookies = (res) => res.headers.getSetCookie();
+const adminCalls = () => calls.filter((c) => c.label === "admin");
+
+beforeEach(() => {
+  calls.length = 0;
+  adminMode = "ok";
+  loginRole = "partner";
+  agentReply = null;
+  limited = new Set();
+  resetStorefrontCache();
+  setBffTestEnv(env());
+});
+
+describe("guest flow is untouched by the partner channel", () => {
+  it("guest search / hold / session never call ADMIN and carry no partner headers, even with partner cookies present", async () => {
+    setBffTestEnv(env({ AGENT_CORE: recording(mockAgentCore(), "agent") }));
+    const search = await guestAvailability.POST(req("POST", "/api/guest/availability", { body: { kind: "overnight", date: nextNight(), guests: 2 } }));
+    assert.equal(search.status, 200);
+    const data = (await search.json()).data;
+    assert.equal(data.partner, undefined);
+    const room = data.rooms.find((r) => r.available);
+    const hold = await guestSessions.POST(req("POST", "/api/guest/sessions", { body: { kind: "overnight", date: nextNight(), guests: 2, roomId: room.room.id, phone: "0906123456", clientNonce: "nonce-12345678" } }));
+    assert.ok([200, 201].includes(hold.status), `hold ${hold.status}`);
+    const token = (await hold.json()).data.token;
+    const view = await guestSession.GET(req("GET", `/api/guest/sessions/${token}`), tctx(token));
+    assert.equal(view.status, 200);
+    assert.equal(adminCalls().length, 0);
+    for (const c of calls) {
+      assert.equal(c.headers["x-ei-partner-assertion"], undefined, c.path);
+      assert.notEqual(c.headers["x-ei-actor-role"], "partner", c.path);
+    }
+    assert.equal(setCookies(view).length, 0);
+  });
+});
+
+describe("requirePartner", () => {
+  it("no cookie → 401 PARTNER_SESSION_EXPIRED, no Admin call; expired JWT → 401 + both cookies cleared", async () => {
+    const none = await pMe.GET(req("GET", "/api/partner/me", { cookies: null }));
+    assert.equal(none.status, 401);
+    assert.equal((await none.json()).error.code, "PARTNER_SESSION_EXPIRED");
+    const old = await pMe.GET(req("GET", "/api/partner/me", { cookies: cookie(jwt({ exp: now() - 5 })) }));
+    assert.equal(old.status, 401);
+    const cleared = setCookies(old);
+    assert.ok(cleared.some((c) => /^ei_partner=;.*Max-Age=0/.test(c)));
+    assert.ok(cleared.some((c) => /^ei_partner_as=;.*Max-Age=0/.test(c)));
+    assert.equal(adminCalls().length, 0);
+    assert.match(old.headers.get("cache-control"), /no-store/);
+  });
+
+  it("a fresh cached assertion is reused (no Admin call) and forwarded with the partner actor headers", async () => {
+    const as = assertion();
+    const res = await pAvailability.POST(req("POST", "/api/partner/availability", { body: { kind: "overnight", date: nextNight(), guests: 2 }, cookies: cookie(jwt(), as) }));
+    assert.equal(res.status, 200);
+    assert.equal(adminCalls().length, 0);
+    const core = calls.find((c) => c.label === "booking" && c.path.startsWith("/internal/v1/availability/search"));
+    assert.equal(core.headers["x-ei-actor-role"], "partner");
+    assert.equal(core.headers["x-ei-actor-id"], "42");
+    assert.equal(core.headers["x-ei-partner-assertion"], as);
+    assert.match(res.headers.get("cache-control"), /no-store/);
+    assert.match(res.headers.get("x-robots-tag"), /noindex/);
+  });
+
+  it("an assertion with ≤ 10 s left → Admin /me refresh, new ei_partner_as cookie (HttpOnly, Secure, Lax, Max-Age ≤ 120)", async () => {
+    const res = await pMe.GET(req("GET", "/api/partner/me", { cookies: cookie(jwt(), assertion({ exp: now() + 5 })) }));
+    assert.equal(res.status, 200);
+    const me = adminCalls().find((c) => c.path === "/api/partner/me");
+    assert.ok(me, "Admin /me called");
+    assert.match(me.headers.cookie, /^everyinn_admin_session=/);
+    const set = setCookies(res).find((c) => c.startsWith("ei_partner_as="));
+    assert.ok(set);
+    assert.match(set, /HttpOnly/);
+    assert.match(set, /Secure/);
+    assert.match(set, /SameSite=Lax/);
+    const maxAge = Number(/Max-Age=(\d+)/.exec(set)[1]);
+    assert.ok(maxAge > 0 && maxAge <= 120);
+    const body = (await res.json()).data;
+    assert.equal(body.partner.name, "Lan Sales");
+    assert.equal(body.incomeUrl, "https://admin.example.test/partner/income");
+  });
+
+  it("Admin 401 (revoked / disabled) → 401 and both cookies cleared; Admin down → 503 (never the guest flow)", async () => {
+    adminMode = "revoked";
+    const revoked = await pMe.GET(req("GET", "/api/partner/me", { cookies: cookie(jwt(), null) }));
+    assert.equal(revoked.status, 401);
+    assert.equal(setCookies(revoked).filter((c) => /Max-Age=0/.test(c)).length, 2);
+    adminMode = "down";
+    const down = await pMe.GET(req("GET", "/api/partner/me", { cookies: cookie(jwt(), null) }));
+    assert.equal(down.status, 503);
+    assert.equal((await down.json()).error.code, "PARTNER_UNAVAILABLE");
+    adminMode = "throw";
+    assert.equal((await pMe.GET(req("GET", "/api/partner/me", { cookies: cookie(jwt(), null) }))).status, 503);
+  });
+
+  it("an assertion of another account (pid ≠ JWT sub) is not reused", async () => {
+    await pMe.GET(req("GET", "/api/partner/me", { cookies: cookie(jwt(), assertion({ pid: 7 })) }));
+    assert.equal(adminCalls().length, 1);
+  });
+
+  it("cross-origin mutation → 403; no Origin needs Sec-Fetch-Site same-origin; flag off → 404", async () => {
+    const body = { guestName: "Nguyễn An", guestPhone: "0906123456", numGuests: 2 };
+    assert.equal((await pSession.PATCH(req("PATCH", `/api/partner/sessions/${TOKEN}`, { body, origin: "https://evil.example" }), tctx())).status, 403);
+    assert.equal((await pSession.PATCH(req("PATCH", `/api/partner/sessions/${TOKEN}`, { body, origin: null }), tctx())).status, 403);
+    const sfs = await pSession.PATCH(req("PATCH", `/api/partner/sessions/${TOKEN}`, { body, origin: null, headers: { "sec-fetch-site": "same-origin" } }), tctx());
+    assert.equal(sfs.status, 200);
+    setBffTestEnv(env({ PARTNER_BOOKING_ENABLED: "false" }));
+    assert.equal((await pMe.GET(req("GET", "/api/partner/me"))).status, 404);
+    assert.equal((await pLogin.POST(req("POST", "/api/partner/login", { body: { phone: "0906", password: "x" } }))).status, 404);
+  });
+
+  it("a downstream PARTNER_ASSERTION_INVALID on a cached assertion is retried once with a fresh one; twice → expired", async () => {
+    let n = 0;
+    agentReply = () => (n++ === 0 ? json(401, { error: { code: "PARTNER_ASSERTION_INVALID", message: "x" } }) : null);
+    const res = await pSession.GET(req("GET", `/api/partner/sessions/${TOKEN}`), tctx());
+    assert.equal(res.status, 200);
+    assert.equal(adminCalls().length, 1);
+    assert.equal(calls.filter((c) => c.label === "agent").length, 2);
+    agentReply = () => json(401, { error: { code: "PARTNER_ASSERTION_INVALID", message: "x" } });
+    const twice = await pSession.GET(req("GET", `/api/partner/sessions/${TOKEN}`), tctx());
+    assert.equal(twice.status, 401);
+    assert.equal((await twice.json()).error.code, "PARTNER_SESSION_EXPIRED");
+    assert.equal(setCookies(twice).filter((c) => /Max-Age=0/.test(c)).length, 2);
+  });
+});
+
+describe("login / logout", () => {
+  it("partner login sets both cookies; wrong password and non-partner roles get the same generic 401", async () => {
+    const good = await pLogin.POST(req("POST", "/api/partner/login", { cookies: null, body: { phone: "0906123456", password: "dung-mat-khau" } }));
+    assert.equal(good.status, 200);
+    const set = setCookies(good);
+    assert.ok(set.some((c) => /^ei_partner=.+Max-Age=86400; HttpOnly; Secure; SameSite=Lax/.test(c)));
+    assert.ok(set.some((c) => /^ei_partner_as=v1\./.test(c)));
+    assert.equal((await good.json()).data.partner.name, "Lan Sales");
+    const bad = await pLogin.POST(req("POST", "/api/partner/login", { cookies: null, body: { phone: "0906123456", password: "sai" } }));
+    loginRole = "manager";
+    const staff = await pLogin.POST(req("POST", "/api/partner/login", { cookies: null, body: { phone: "0906123456", password: "dung-mat-khau" } }));
+    for (const r of [bad, staff]) {
+      assert.equal(r.status, 401);
+      const e = (await r.json()).error;
+      assert.equal(e.code, "PARTNER_LOGIN_FAILED");
+      assert.equal(e.message, "Số điện thoại hoặc mật khẩu không đúng");
+      assert.equal(setCookies(r).length, 0);
+    }
+  });
+
+  it("login: foreign origin → 403, rate limited → 429, Admin down → 503", async () => {
+    assert.equal((await pLogin.POST(req("POST", "/api/partner/login", { origin: "https://evil.example", body: { phone: "1", password: "2" } }))).status, 403);
+    limited.add("PARTNER_AUTH_RL");
+    assert.equal((await pLogin.POST(req("POST", "/api/partner/login", { body: { phone: "1", password: "2" } }))).status, 429);
+    limited.clear();
+    adminMode = "down";
+    assert.equal((await pLogin.POST(req("POST", "/api/partner/login", { body: { phone: "1", password: "dung-mat-khau" } }))).status, 503);
+  });
+
+  it("logout calls Admin logout (no Origin header = S2S) and clears both cookies", async () => {
+    const res = await pLogout.POST(req("POST", "/api/partner/logout", { body: {} }));
+    assert.equal(res.status, 200);
+    const out = adminCalls().find((c) => c.path === "/api/partner/logout");
+    assert.ok(out);
+    assert.equal(out.headers.origin, undefined);
+    assert.equal(setCookies(res).filter((c) => /Max-Age=0/.test(c)).length, 2);
+  });
+});
+
+describe("Request giá khác / guest form", () => {
+  const priceBody = { price: 450_000, note: "Khách quen", expectedVersion: 3, expectedTotal: 500_000 };
+
+  it("forwards the Idempotency-Key + expectedVersion/expectedTotal; missing key → 400; price ≥ total → 422", async () => {
+    const okRes = await pPrice.POST(req("POST", `/api/partner/sessions/${TOKEN}/price-request`, { body: priceBody, headers: { "idempotency-key": "ptn-abcdefgh12345678" } }), tctx());
+    assert.equal(okRes.status, 201);
+    const sent = calls.find((c) => c.label === "agent");
+    assert.equal(sent.path, `/internal/v1/web/sessions/${TOKEN}/price-request`);
+    assert.equal(sent.headers["idempotency-key"], "ptn-abcdefgh12345678");
+    assert.deepEqual(sent.body, priceBody);
+    assert.equal(sent.headers["x-ei-actor-role"], "partner");
+    const noKey = await pPrice.POST(req("POST", `/api/partner/sessions/${TOKEN}/price-request`, { body: priceBody }), tctx());
+    assert.equal(noKey.status, 400);
+    assert.equal((await noKey.json()).error.code, "IDEMPOTENCY_KEY_REQUIRED");
+    const high = await pPrice.POST(req("POST", `/api/partner/sessions/${TOKEN}/price-request`, { body: { ...priceBody, price: 500_000 }, headers: { "idempotency-key": "ptn-abcdefgh12345679" } }), tctx());
+    assert.equal(high.status, 422);
+    assert.equal((await high.json()).error.code, "PRICE_OUT_OF_RANGE");
+  });
+
+  it("agent-core 409 PRICE_CHANGED passes through", async () => {
+    agentReply = json(409, { error: { code: "PRICE_CHANGED", message: "Giá đã đổi" } });
+    const res = await pPrice.POST(req("POST", `/api/partner/sessions/${TOKEN}/price-request`, { body: priceBody, headers: { "idempotency-key": "ptn-abcdefgh12345670" } }), tctx());
+    assert.equal(res.status, 409);
+    assert.equal((await res.json()).error.code, "PRICE_CHANGED");
+  });
+
+  it("parsePriceRequest / parsePartnerGuest rules", () => {
+    assert.throws(() => parsePriceRequest({ price: 1, expectedVersion: 0, expectedTotal: 10 }), { status: 400 });
+    assert.throws(() => parsePriceRequest({ price: 0, expectedVersion: 1, expectedTotal: 10 }), { code: "PRICE_OUT_OF_RANGE" });
+    assert.throws(() => parsePriceRequest({ price: 5, note: "x".repeat(201), expectedVersion: 1, expectedTotal: 10 }));
+    assert.deepEqual(parsePriceRequest({ price: 5, expectedVersion: 1, expectedTotal: 10 }), { price: 5, expectedVersion: 1, expectedTotal: 10 });
+    assert.throws(() => parsePartnerGuest({ guestName: "An", guestPhone: "0906123456", promoCode: "X" }), { code: "NOT_ALLOWED_FOR_PARTNER" });
+    assert.throws(() => parsePartnerGuest({ guestName: "A", guestPhone: "0906123456" }), { code: "VALIDATION_FAILED" });
+    assert.throws(() => parsePartnerGuest({ guestName: "Nguyễn An" }), { code: "GUEST_CONTACT_REQUIRED" });
+    assert.ok(parsePartnerGuest({ guestName: "Nguyễn An", guestSocial: "fb.com/an" }));
+  });
+});
+
+describe("orders / check-in key", () => {
+  it("orders: bucket + cursor forwarded to agent-core; bad bucket → 400", async () => {
+    const res = await pOrders.GET(req("GET", "/api/partner/orders?bucket=confirmed&cursor=abc_123"));
+    assert.equal(res.status, 200);
+    assert.equal(calls.find((c) => c.label === "agent").path, "/internal/v1/web/partner/sessions?bucket=confirmed&cursor=abc_123");
+    assert.equal((await pOrders.GET(req("GET", "/api/partner/orders?bucket=all"))).status, 400);
+  });
+
+  it("checkin key: 22-char key → agent-core with the client IP; malformed → 404; both flags off → 404; no prices", async () => {
+    const res = await checkinKey.GET(req("GET", `/api/checkin-key/${KEY}`, { cookies: null }), { params: Promise.resolve({ key: KEY }) });
+    assert.equal(res.status, 200);
+    const sent = calls.find((c) => c.label === "agent");
+    assert.equal(sent.path, `/internal/v1/web/checkin/key/${KEY}`);
+    assert.equal(sent.headers["x-ei-client-ip"], "203.0.113.9");
+    assert.equal(sent.headers["x-ei-partner-assertion"], undefined);
+    assert.match(res.headers.get("x-robots-tag"), /noindex/);
+    const body = JSON.stringify(await res.json());
+    assert.doesNotMatch(body, /commission|amountDue/);
+    assert.equal((await checkinKey.GET(req("GET", "/api/checkin-key/short", { cookies: null }), { params: Promise.resolve({ key: "short" }) })).status, 404);
+    setBffTestEnv(env({ PARTNER_BOOKING_ENABLED: "false", WEB_BOOKING_ENABLED: "false" }));
+    assert.equal((await checkinKey.GET(req("GET", `/api/checkin-key/${KEY}`, { cookies: null }), { params: Promise.resolve({ key: KEY }) })).status, 404);
+  });
+});
+
+describe("pages, robots and leftovers", () => {
+  it("robots disallow /partner and /nhan-phong; the pages are noindex + no-referrer", () => {
+    for (const rule of robots().rules) {
+      assert.ok(rule.disallow.includes("/partner"));
+      assert.ok(rule.disallow.includes("/nhan-phong"));
+    }
+    for (const f of ["src/app/partner/layout.tsx", "src/app/nhan-phong/[key]/page.tsx"]) {
+      const src = readFileSync(f, "utf8");
+      assert.match(src, /robots: \{ index: false, follow: false/);
+      assert.match(src, /referrer: "no-referrer"/);
+    }
+  });
+
+  it("/doi-tac and the PTN-L/PTN-O request routes are gone (→ 404)", () => {
+    for (const p of ["src/app/doi-tac", "src/app/api/doi-tac", "src/app/api/guest/sessions/[token]/submit-request", "src/app/api/guest/sessions/[token]/request", "src/app/api/guest/sessions/[token]/cancel-request", "src/lib/server/partnerAuth.ts"]) {
+      assert.equal(existsSync(p), false, p);
+    }
+  });
+
+  it("safePartnerNext only allows /partner/* paths", () => {
+    assert.equal(safePartnerNext("/partner/don"), "/partner/don");
+    assert.equal(safePartnerNext(`/partner/dat-phong/${TOKEN}`), `/partner/dat-phong/${TOKEN}`);
+    for (const bad of ["https://evil.example", "//evil.example", "/partner//evil", "/partner/%2F%2Fevil", "/dat-phong", "/partner/../admin", "/partner"]) assert.equal(safePartnerNext(bad), "/partner/dat-phong", bad);
+  });
+});
+
+describe("bill helpers", () => {
+  const bill = {
+    segments: [{ roomId: "hav-101", roomLabel: "Haven 101", bookingType: "overnight", checkinAt: "2026-12-20T07:00:00.000Z", checkoutAt: "2026-12-21T05:00:00.000Z", listPrice: 520_000, lines: [{ code: "base", label: "Qua đêm", amount: 520_000 }], promotion: { name: "Ưu đãi tháng 12", discount: 20_000 }, total: 500_000 }],
+    listTotal: 520_000,
+    promotionDiscount: 20_000,
+    promotions: [{ name: "Ưu đãi tháng 12", discount: 20_000 }],
+    surcharges: [],
+    systemTotal: 500_000,
+    total: 500_000,
+    priceOverride: null,
+  };
+
+  it("billRows lists every line, the total = what the partner pays now, and the 10% commission with its note", () => {
+    const rows = billRows({ amountDue: 500_000, paidAmount: 0, remaining: 500_000, bill, commission: { bps: 1000, amount: 50_000, note: "" } });
+    const labels = rows.map((r) => r.label);
+    assert.deepEqual(labels.slice(0, 3), ["Haven 101", "Qua đêm", "Ưu đãi tháng 12"]);
+    assert.equal(rows.find((r) => r.kind === "pay").label, "Bạn thanh toán ngay");
+    const c = rows.find((r) => r.kind === "commission");
+    assert.match(c.label, /10%/);
+    assert.match(c.note, /trả phòng/);
+    assert.match(c.note, /no-show không tính/);
+    const approved = billRows({ amountDue: 450_000, paidAmount: 0, remaining: 450_000, bill: { ...bill, total: 450_000, priceOverride: { price: 450_000, systemTotal: 500_000 } } });
+    assert.ok(approved.some((r) => r.label === "Giá chủ đã duyệt"));
+  });
+
+  it("previewCommission rounds to 1.000đ; priceRequestText; absolute check-in link only for /nhan-phong/<22>", () => {
+    assert.equal(previewCommission(455_000, 1000), 46_000);
+    assert.equal(previewCommission(0, 1000), 0);
+    const rejected = priceRequestText({ status: "rejected", proposedPrice: 400_000, proposedCommission: 40_000, systemTotal: 500_000, reason: "Cuối tuần", expiresAt: null });
+    assert.match(rejected.detail, /Cuối tuần/);
+    assert.equal(absoluteCheckinLink(ORIGIN, `/nhan-phong/${KEY}`), `${ORIGIN}/nhan-phong/${KEY}`);
+    assert.equal(absoluteCheckinLink(ORIGIN, "https://evil.example/x"), null);
+    assert.equal(absoluteCheckinLink(ORIGIN, null), null);
+  });
+});
