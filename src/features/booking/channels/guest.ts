@@ -11,6 +11,7 @@ export const guestChannel: BookingChannel = {
   tracksActiveHold: true,
   showCommission: false,
   splitStay: false,
+  priceWatch: false,
   api,
   copy: {
     searchSubtitle: "Tự nhận phòng 24/7 · Xác nhận ngay khi Home nhận chuyển khoản",

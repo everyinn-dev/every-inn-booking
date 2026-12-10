@@ -239,6 +239,7 @@
 .bk-partner-bar-inner { max-width: 1040px; margin: 0 auto; padding: 8px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .bk-partner-bar-links { display: inline-flex; gap: 16px; align-items: center; }
 .bk-commission { font-size: 13px; color: #6b4e24; background: var(--bk-accent-soft); padding: 4px 10px; border-radius: 999px; align-self: flex-start; font-weight: 600; }
+.bk-price-notice { font-size: 13px; color: var(--bk-warn); background: var(--bk-warn-bg); padding: 4px 10px; border-radius: 8px; align-self: flex-start; font-weight: 600; }
 .bk-amounts { display: flex; flex-direction: column; gap: 6px; font-size: 14px; background: var(--bk-page); border-radius: 12px; padding: 12px; margin-top: 16px; }
 .bk-amounts .bk-between span:last-child { font-variant-numeric: tabular-nums; }
 .bk-amounts [data-kind="total"] { font-weight: 700; font-size: 16px; }

@@ -3,8 +3,8 @@
  * from Core / agent-core; the only local arithmetic is the commission PREVIEW while typing a requested price
  * (agent-core / Core compute the real one).
  */
-import { timeOf, vnd } from "@/shared/booking-kit/format";
-import type { PartnerBill, PriceRequestView, SearchRoom, SessionView } from "@/shared/booking-kit/types";
+import { dayOf, timeOf, vnd } from "@/shared/booking-kit/format";
+import type { PartnerBill, PartnerBillLine, PriceRequestView, SearchRoom, SessionView } from "@/shared/booking-kit/types";
 
 export interface PartnerPricing {
   listPrice: number;
@@ -46,19 +46,51 @@ function shortDay(iso: string) {
   return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
+/** Money statuses where the partner could still be asked to pay (agent-core `can.claimPaid` covers these). */
+const PAY_STATUSES = new Set(["awaiting_payment", "payment_claimed", "underpaid"]);
+
+/**
+ * The money is in, only the owner's confirm is left: paid ≥ due, or — where the session view says so — agent-core's
+ * `can.claimPaid` is false on a pay status after money arrived (agent-core sets it false exactly when paid ≥ due).
+ */
+export function paidInFull(s: Pick<SessionView, "amountDue" | "paidAmount"> & { status?: string; can?: { claimPaid: boolean } }): boolean {
+  if (s.paidAmount <= 0) return false;
+  if (s.amountDue > 0 && s.paidAmount >= s.amountDue) return true;
+  return !!s.status && PAY_STATUSES.has(s.status) && s.can?.claimPaid === false && s.status !== "underpaid";
+}
+
+/** Waiting for the owner's confirm after the full amount arrived (no pay button / QR / transfer code any more). */
+export const awaitingConfirmAfterPaid = (s: Pick<SessionView, "amountDue" | "paidAmount" | "status" | "can">) => PAY_STATUSES.has(s.status) && paidInFull(s);
+
+/** "Home đã nhận đủ 10.000đ — đang chờ xác nhận đơn" */
+export const paidFullText = (paid: number) => `Home đã nhận đủ ${vnd(paid)} — đang chờ xác nhận đơn`;
+
+/** A Core bill line that IS the segment's promotion (shown once, as the styled discount row). */
+function isPromotionLine(l: PartnerBillLine, promo: { name: string; discount: number }): boolean {
+  if (l.code === "promotion") return true;
+  if (l.amount >= 0) return false;
+  return l.label.trim() === promo.name.trim() || Math.abs(l.amount) === promo.discount;
+}
+
 /**
  * The detailed bill: per segment (room, times, type, list price, its lines, promotion), surcharges, TOTAL, what the
  * partner pays now (= the total), the commission. An approved price shows the system total next to it.
+ * Core's lines already carry the promotion as a negative line: it is shown once, as the styled discount row.
+ * Paid in full (waiting for the owner's confirm) → "Home đã nhận đủ …" instead of "Bạn thanh toán ngay".
  */
-export function billRows(s: Pick<SessionView, "amountDue" | "paidAmount" | "remaining"> & { bill?: PartnerBill | null; commission?: { bps: number; amount: number; note: string } }): BillRow[] {
+export function billRows(
+  s: Pick<SessionView, "amountDue" | "paidAmount" | "remaining"> & { status?: string; can?: { claimPaid: boolean }; bill?: PartnerBill | null; commission?: { bps: number; amount: number; note: string } },
+): BillRow[] {
   const b = s.bill;
   const rows: BillRow[] = [];
   if (b) {
     for (const seg of b.segments) {
       rows.push({ label: seg.roomLabel, value: "", kind: "head", note: `${KIND[seg.bookingType] ?? seg.bookingType} · ${timeOf(seg.checkinAt)} ${shortDay(seg.checkinAt)} → ${timeOf(seg.checkoutAt)} ${shortDay(seg.checkoutAt)}` });
-      const lines = seg.lines.length ? seg.lines : [{ code: "base", label: "Giá niêm yết", amount: seg.listPrice }];
+      const promo = seg.promotion && seg.promotion.discount > 0 ? seg.promotion : null;
+      const own = promo ? seg.lines.filter((l) => !isPromotionLine(l, promo)) : seg.lines;
+      const lines = own.length ? own : [{ code: "base", label: "Giá niêm yết", amount: seg.listPrice }];
       for (const l of lines) rows.push({ label: l.label, value: vnd(l.amount) });
-      if (seg.promotion && seg.promotion.discount > 0) rows.push({ label: seg.promotion.name, value: `−${vnd(seg.promotion.discount)}`, kind: "discount", note: "Ưu đãi công khai đang áp dụng" });
+      if (promo) rows.push({ label: promo.name, value: `−${vnd(promo.discount)}`, kind: "discount", note: "Ưu đãi công khai đang áp dụng" });
     }
     for (const x of b.surcharges) rows.push({ label: x.label, value: vnd(x.amount), kind: "surcharge" });
     if (b.priceOverride) {
@@ -67,11 +99,69 @@ export function billRows(s: Pick<SessionView, "amountDue" | "paidAmount" | "rema
     }
   }
   rows.push({ label: "Tổng đơn (giá bán khách)", value: vnd(b?.total ?? s.amountDue), kind: "total" });
-  if (s.paidAmount > 0) rows.push({ label: "Đã nhận", value: vnd(s.paidAmount) });
-  const topUp = s.paidAmount > 0 && s.remaining > 0;
-  rows.push({ label: topUp ? "Bạn chuyển thêm" : "Bạn thanh toán ngay", value: vnd(topUp ? s.remaining : s.amountDue), kind: "pay" });
+  if (s.status === "confirmed" && paidInFull(s)) {
+    rows.push({ label: "Đã thanh toán", value: vnd(s.paidAmount), kind: "pay" });
+  } else if (paidInFull(s)) {
+    rows.push({ label: "Home đã nhận đủ", value: vnd(s.paidAmount), kind: "pay", note: "Đang chờ xác nhận đơn — bạn không cần chuyển thêm." });
+  } else {
+    if (s.paidAmount > 0) rows.push({ label: "Đã nhận", value: vnd(s.paidAmount) });
+    const topUp = s.paidAmount > 0 && s.remaining > 0;
+    rows.push({ label: topUp ? "Bạn chuyển thêm" : "Bạn thanh toán ngay", value: vnd(topUp ? s.remaining : s.amountDue), kind: "pay" });
+  }
   if (s.commission) rows.push({ label: `Hoa hồng bạn nhận (${bpsLabel(s.commission.bps)})`, value: vnd(s.commission.amount), kind: "commission", note: s.commission.note || DEFAULT_COMMISSION_NOTE });
   return rows;
+}
+
+// ── price watch (prices follow the owner's promotions) ────────────────────────────────────────
+
+/** "Giá vừa cập nhật: 520.000đ → 480.000đ" on the selected room after a silent refresh, else null. */
+export function priceUpdatedText(before: number | null | undefined, now: number | null | undefined): string | null {
+  if (!before || !now || before === now) return null;
+  return `Giá vừa cập nhật: ${vnd(before)} → ${vnd(now)}`;
+}
+
+/** After the hold: the price the partner saw on the search page vs the held total (Core), else null. */
+export function heldPriceText(seen: number | null | undefined, held: number | null | undefined): string | null {
+  if (!seen || !held || seen === held) return null;
+  return `Giá đã cập nhật theo ưu đãi hiện tại: ${vnd(seen)} → ${vnd(held)}`;
+}
+
+/** `?gia=` on the checkout URL (the total displayed when the partner pressed "Giữ phòng"). */
+export function parseSeenPrice(v: string | string[] | null | undefined): number | null {
+  const raw = Array.isArray(v) ? v[0] : v;
+  if (!raw || !/^\d{1,10}$/.test(raw)) return null;
+  const n = Number(raw);
+  return n > 0 ? n : null;
+}
+
+// ── "Request giá khác" input ───────────────────────────────────────────────────────────────────
+
+/** An example below the system total (90 %, rounded down to 1 000đ), else a plain instruction. */
+export function priceRequestPlaceholder(total: number): string {
+  const ex = Math.floor((total * 0.9) / 1000) * 1000;
+  return ex > 0 && ex < total ? `Vd ${vnd(ex).replace(/đ$/, "")}` : `Nhập giá thấp hơn ${vnd(total)}`;
+}
+
+/** Inline error for a typed price (null while empty or valid). */
+export function priceRequestError(price: number, total: number, typed: boolean): string | null {
+  if (!typed) return null;
+  if (price <= 0) return "Giá phải lớn hơn 0đ";
+  if (price >= total) return `Giá phải nhỏ hơn ${vnd(total)}`;
+  return null;
+}
+
+// ── partner bar ──────────────────────────────────────────────────────────────────────────────
+
+const VN = 7 * 3_600_000;
+const vnDay = (ms: number) => Math.floor((ms + VN) / 86_400_000);
+
+/** "11:01" today, "11:01 ngày mai", else "11:01 T6, 11/12" (business time UTC+7). */
+export function sessionEndsLabel(iso: string, now: number = Date.now()): string {
+  const at = Date.parse(iso);
+  const d = vnDay(at) - vnDay(now);
+  if (d === 0) return timeOf(iso);
+  if (d === 1) return `${timeOf(iso)} ngày mai`;
+  return `${timeOf(iso)} ${dayOf(iso)}`;
 }
 
 /** The price-request banner (waiting / approved / rejected / expired). */
@@ -113,8 +203,15 @@ export function orderTone(status: string): "warn" | "info" | "success" | "danger
   return "muted";
 }
 
-/** "Tiếp tục thanh toán" only while the partner still has something to do. */
-export const canContinue = (status: string) => status === "holding" || status === "awaiting_payment" || status === "underpaid" || status === "price_requested";
+/** "Tiếp tục thanh toán" only while the partner still has something to pay / fill in. */
+export const canContinue = (status: string) => status === "holding" || status === "awaiting_payment" || status === "underpaid";
+
+/** The row button on "Đơn của tôi". */
+export function orderAction(status: string): { label: string; primary: boolean } {
+  if (canContinue(status)) return { label: "Tiếp tục thanh toán", primary: true };
+  if (status === "price_requested") return { label: "Xem đơn", primary: false };
+  return { label: "Xem chi tiết", primary: false };
+}
 
 // ── split stay (Core SPL-1, partner pricing per plan) ──────────────────────────────────────────
 

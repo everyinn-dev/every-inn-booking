@@ -25,6 +25,12 @@ export interface BookingChannel {
   /** commission line on room cards + split-stay plans */
   showCommission: boolean;
   splitStay: boolean;
+  /**
+   * PTN-P: prices follow the owner's promotions (no pulse for those) — the search page re-checks silently every 60 s
+   * while visible + when the tab comes back, flags a changed price on the selected room and passes the shown total
+   * to the checkout (`?gia=`). Off for guests (their flow stays as is).
+   */
+  priceWatch: boolean;
   /** JSON call to the BFF; the partner channel sends a 401 back to the login page */
   api: <T>(method: string, url: string, body?: unknown, headers?: Record<string, string>) => Promise<ApiResult<T>>;
   copy: {

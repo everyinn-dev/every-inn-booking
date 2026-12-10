@@ -47,7 +47,7 @@ function Chips(props: { options: AddonOption[]; value: number; onPick: (h: numbe
   );
 }
 
-export default function RoomResultCard(props: { room: SearchRoom; selected: boolean; addons: Addons; onAddons: (a: Addons) => void; onSelect: () => void; fresh?: boolean; commission?: string | null }) {
+export default function RoomResultCard(props: { room: SearchRoom; selected: boolean; addons: Addons; onAddons: (a: Addons) => void; onSelect: () => void; fresh?: boolean; commission?: string | null; priceNotice?: string | null }) {
   const { room: r, selected, addons } = props;
   const m = roomMedia(r.room.roomNumber);
   const busy = !r.available;
@@ -79,6 +79,12 @@ export default function RoomResultCard(props: { room: SearchRoom; selected: bool
             {promo ? <s>{vnd(r.price.subtotal + addonFee(r, addons))}</s> : null}
             {promo ? <em>−{vnd(promo.discount)}</em> : null}
           </div>
+        ) : null}
+        {/* PTN-P partner channel: "Giá vừa cập nhật: A → B" after a silent refresh; never passed on the guest channel */}
+        {props.priceNotice && r.price && !busy ? (
+          <span className="bk-price-notice" role="status">
+            {props.priceNotice}
+          </span>
         ) : null}
         {/* PTN-P partner channel: "Hoa hồng của bạn: …" (Core partnerPricing); never passed on the guest channel */}
         {props.commission && r.price && !busy ? <span className="bk-commission">{props.commission}</span> : null}

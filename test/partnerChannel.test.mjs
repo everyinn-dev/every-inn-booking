@@ -14,7 +14,7 @@ import { setBffTestEnv } from "../src/lib/server/bff.ts";
 import { resetStorefrontCache } from "../src/lib/server/storefront.ts";
 import { mockAgentCore, mockBookingCore } from "../src/lib/server/devMock.ts";
 import { parsePartnerGuest, parsePriceRequest, safePartnerNext } from "../src/lib/server/channels/partner.ts";
-import { absoluteCheckinLink, billRows, previewCommission, priceRequestText } from "../src/lib/booking/partnerView.ts";
+import { absoluteCheckinLink, awaitingConfirmAfterPaid, billRows, canContinue, heldPriceText, orderAction, paidFullText, paidInFull, parseSeenPrice, previewCommission, priceRequestError, priceRequestPlaceholder, priceRequestText, priceUpdatedText, sessionEndsLabel } from "../src/lib/booking/partnerView.ts";
 import robots from "../src/app/robots.ts";
 import * as guestAvailability from "../src/app/api/guest/availability/route.ts";
 import * as guestSessions from "../src/app/api/guest/sessions/route.ts";
@@ -391,6 +391,87 @@ describe("bill helpers", () => {
     assert.match(c.note, /no-show không tính/);
     const approved = billRows({ amountDue: 450_000, paidAmount: 0, remaining: 450_000, bill: { ...bill, total: 450_000, priceOverride: { price: 450_000, systemTotal: 500_000 } } });
     assert.ok(approved.some((r) => r.label === "Giá chủ đã duyệt"));
+  });
+
+  it("the promotion shows once: Core's negative promotion line is folded into the styled discount row", () => {
+    const seg = { ...bill.segments[0], listPrice: 573_000, lines: [{ code: "base", label: "Qua đêm", amount: 573_000 }, { code: "promotion", label: "Dealer test 99%", amount: -563_000 }], promotion: { name: "Dealer test 99%", discount: 563_000 }, total: 10_000 };
+    const rows = billRows({ amountDue: 10_000, paidAmount: 0, remaining: 10_000, bill: { ...bill, segments: [seg], total: 10_000 } });
+    const promo = rows.filter((r) => /Dealer test/.test(r.label));
+    assert.equal(promo.length, 1);
+    assert.equal(promo[0].kind, "discount");
+    assert.equal(promo[0].note, "Ưu đãi công khai đang áp dụng");
+    assert.equal(rows.filter((r) => r.value.startsWith("-") || r.value.startsWith("−")).length, 1);
+    // a negative line under another code but the same name / amount is the same discount too
+    const seg2 = { ...seg, lines: [{ code: "base", label: "Qua đêm", amount: 573_000 }, { code: "discount", label: "Dealer test 99%", amount: -563_000 }] };
+    assert.equal(billRows({ amountDue: 10_000, paidAmount: 0, remaining: 10_000, bill: { ...bill, segments: [seg2], total: 10_000 } }).filter((r) => /Dealer test/.test(r.label)).length, 1);
+    // no promotion on the segment → Core's lines stay as they are
+    const seg3 = { ...seg, lines: [{ code: "base", label: "Qua đêm", amount: 573_000 }], promotion: null, total: 573_000 };
+    assert.deepEqual(billRows({ amountDue: 573_000, paidAmount: 0, remaining: 573_000, bill: { ...bill, segments: [seg3], total: 573_000 } }).slice(1, 2).map((r) => r.label), ["Qua đêm"]);
+  });
+
+  it("paid in full while waiting for the owner's confirm: no 'pay now', 'Home đã nhận đủ' instead; underpaid stays 'chuyển thêm'", () => {
+    const can = { editGuest: false, claimPaid: false, cancel: false };
+    for (const status of ["awaiting_payment", "payment_claimed"]) {
+      const s = { status, can, amountDue: 10_000, paidAmount: 10_000, remaining: 0, bill: { ...bill, total: 10_000 } };
+      assert.equal(paidInFull(s), true);
+      assert.equal(awaitingConfirmAfterPaid(s), true);
+      const rows = billRows(s);
+      const pay = rows.filter((r) => r.kind === "pay");
+      assert.equal(pay.length, 1);
+      assert.equal(pay[0].label, "Home đã nhận đủ");
+      assert.equal(pay[0].value, "10.000đ");
+      assert.ok(!rows.some((r) => /Bạn thanh toán ngay|Bạn chuyển thêm/.test(r.label)));
+    }
+    assert.equal(paidFullText(10_000), "Home đã nhận đủ 10.000đ — đang chờ xác nhận đơn");
+    // agent-core's can.claimPaid=false on a pay status after money in is trusted even if amounts lag
+    assert.equal(paidInFull({ status: "awaiting_payment", can, amountDue: 10_000, paidAmount: 9_000, remaining: 1_000 }), true);
+    // underpaid → still asked for the rest
+    const under = { status: "underpaid", can: { ...can, claimPaid: true }, amountDue: 10_000, paidAmount: 4_000, remaining: 6_000 };
+    assert.equal(awaitingConfirmAfterPaid(under), false);
+    const uRows = billRows(under);
+    assert.deepEqual(uRows.filter((r) => r.kind === "pay").map((r) => [r.label, r.value]), [["Bạn chuyển thêm", "6.000đ"]]);
+    assert.ok(uRows.some((r) => r.label === "Đã nhận"));
+    // nothing paid yet → pay now
+    const fresh = { status: "awaiting_payment", can: { ...can, claimPaid: true }, amountDue: 10_000, paidAmount: 0, remaining: 10_000 };
+    assert.equal(awaitingConfirmAfterPaid(fresh), false);
+    assert.equal(billRows(fresh).find((r) => r.kind === "pay").label, "Bạn thanh toán ngay");
+    // confirmed + paid → "Đã thanh toán"
+    assert.equal(billRows({ status: "confirmed", can, amountDue: 10_000, paidAmount: 10_000, remaining: 0 }).find((r) => r.kind === "pay").label, "Đã thanh toán");
+    assert.equal(awaitingConfirmAfterPaid({ status: "confirmed", can, amountDue: 10_000, paidAmount: 10_000, remaining: 0 }), false);
+  });
+
+  it("price watch texts + ?gia= parsing", () => {
+    assert.equal(priceUpdatedText(520_000, 480_000), "Giá vừa cập nhật: 520.000đ → 480.000đ");
+    assert.equal(priceUpdatedText(520_000, 520_000), null);
+    assert.equal(priceUpdatedText(undefined, 520_000), null);
+    assert.equal(heldPriceText(573_000, 10_000), "Giá đã cập nhật theo ưu đãi hiện tại: 573.000đ → 10.000đ");
+    assert.equal(heldPriceText(10_000, 10_000), null);
+    assert.equal(heldPriceText(null, 10_000), null);
+    assert.equal(parseSeenPrice("484000"), 484_000);
+    assert.equal(parseSeenPrice(["484000"]), 484_000);
+    for (const bad of [undefined, "", "0", "-5", "1e6", "abc", "12345678901"]) assert.equal(parseSeenPrice(bad), null, String(bad));
+  });
+
+  it("price request input: placeholder below the total, inline errors", () => {
+    assert.equal(priceRequestPlaceholder(484_000), "Vd 435.000");
+    assert.equal(priceRequestPlaceholder(500), "Nhập giá thấp hơn 500đ");
+    assert.equal(priceRequestError(0, 484_000, false), null);
+    assert.equal(priceRequestError(0, 484_000, true), "Giá phải lớn hơn 0đ");
+    assert.equal(priceRequestError(484_000, 484_000, true), "Giá phải nhỏ hơn 484.000đ");
+    assert.equal(priceRequestError(500_000, 484_000, true), "Giá phải nhỏ hơn 484.000đ");
+    assert.equal(priceRequestError(400_000, 484_000, true), null);
+  });
+
+  it("partner bar session end carries the day (UTC+7); orders: price_requested → 'Xem đơn'", () => {
+    const now = Date.parse("2026-12-10T03:00:00.000Z"); // 10:00 T5 10/12 VN
+    assert.equal(sessionEndsLabel("2026-12-10T10:00:00.000Z", now), "17:00");
+    assert.equal(sessionEndsLabel("2026-12-11T04:01:00.000Z", now), "11:01 ngày mai");
+    assert.equal(sessionEndsLabel("2026-12-10T17:30:00.000Z", now), "00:30 ngày mai"); // past VN midnight
+    assert.equal(sessionEndsLabel("2026-12-12T04:01:00.000Z", now), "11:01 T7, 12/12");
+    assert.equal(canContinue("price_requested"), false);
+    assert.deepEqual(orderAction("price_requested"), { label: "Xem đơn", primary: false });
+    for (const st of ["holding", "awaiting_payment", "underpaid"]) assert.deepEqual(orderAction(st), { label: "Tiếp tục thanh toán", primary: true });
+    assert.deepEqual(orderAction("confirmed"), { label: "Xem chi tiết", primary: false });
   });
 
   it("previewCommission rounds to 1.000đ; priceRequestText; absolute check-in link only for /nhan-phong/<22>", () => {
