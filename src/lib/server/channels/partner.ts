@@ -338,7 +338,7 @@ export function parsePriceRequest(b: Record<string, unknown>): { price: number; 
 /** Partner guest form → agent-core partner PATCH body. Name required; guest phone OR one social account required. */
 export function parsePartnerGuest(b: Record<string, unknown>): Record<string, unknown> {
   const str = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : undefined);
-  for (const k of ["promotionCode", "voucherId", "noVoucher"]) {
+  for (const k of ["promotionCode", "promoCode", "voucherId", "voucherCode", "noVoucher"]) {
     if (b[k] !== undefined && b[k] !== null && b[k] !== "") throw new BffError(400, "NOT_ALLOWED_FOR_PARTNER", "Partner không dùng mã ưu đãi / voucher — giá đã gồm ưu đãi công khai.", { field: k });
   }
   const guestName = str(b.guestName, 120);
