@@ -308,13 +308,14 @@
 .ci-img { display: block; width: 100%; margin-top: 12px; padding: 0; border: 0; background: #ececec; border-radius: 14px; overflow: hidden; cursor: zoom-in; text-align: left; font: inherit; }
 .ci-img img { display: block; width: 100%; max-height: 420px; object-fit: cover; }
 .ci-img span { display: block; padding: 8px 12px; font-size: 12px; color: var(--bk-muted); background: #fff; }
-.ci-videos { display: grid; grid-template-columns: 1fr; gap: 14px; }
-@media (min-width: 560px) { .ci-videos { grid-template-columns: 1fr 1fr; } }
+.ci-videos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.ci-video-on { grid-column: 1 / -1; }
+.ci-video-on .bk-video { width: 100%; max-height: 75dvh; border-radius: 12px; background: #000; }
 .ci-video { margin: 0; }
 .ci-video figcaption { font-size: 13px; color: var(--bk-muted); margin-top: 6px; line-height: 1.45; }
 .ci-video-poster { position: relative; display: block; width: 100%; aspect-ratio: 9 / 16; max-height: 70vh; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: #111; cursor: pointer; }
 .ci-video-poster img { width: 100%; height: 100%; object-fit: cover; opacity: .9; }
-.ci-play { position: absolute; inset: 0; margin: auto; width: 64px; height: 64px; border-radius: 999px; background: rgba(255,255,255,.92); color: var(--c-black); display: grid; place-items: center; font-size: 24px; padding-left: 4px; }
+.ci-play { position: absolute; inset: 0; margin: auto; width: 52px; height: 52px; border-radius: 999px; background: rgba(255,255,255,.92); color: var(--c-black); display: grid; place-items: center; font-size: 24px; padding-left: 4px; }
 .ci-wifi { display: grid; gap: 8px; }
 .ci-wifi-row { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 4px 8px; min-height: 48px; padding: 10px 12px; border: 1px solid var(--bk-border); border-radius: 12px; background: #fff; text-align: left; font: inherit; cursor: pointer; }
 .ci-wifi-row span { font-size: 13px; color: var(--bk-muted); }
@@ -337,3 +338,7 @@
 .ci-lb-btn { min-width: 44px; min-height: 44px; border: 0; border-radius: 999px; background: rgba(255,255,255,.15); color: #fff; font-size: 22px; cursor: pointer; }
 .ci-lb-hint { color: #bbb; font-size: 12px; text-align: center; padding: 0 0 12px; }
 .ci-sheet .bk-grid-2 .bk-btn { margin-top: 0; }
+.ci-help-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.ci-help-btns .bk-btn { margin-top: 0; padding: 0 10px; font-size: 14px; white-space: nowrap; }
+@media (max-width: 359px) { .ci-help-btns { grid-template-columns: 1fr; } }
+.ci-video:only-child { grid-column: 1 / -1; }
