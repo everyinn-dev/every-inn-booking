@@ -556,8 +556,8 @@ function RequestSheet({
 
   return (
     <>
-      <div className="bk-scrim" onClick={onClose} aria-hidden />
-      <div className="bk-sheet" role="dialog" aria-modal="true" aria-labelledby="ci-sheet-title">
+      <div className="bk-scrim ci-scrim" onClick={onClose} aria-hidden />
+      <div className="bk-sheet ci-sheet" role="dialog" aria-modal="true" aria-labelledby="ci-sheet-title">
         <h3 id="ci-sheet-title">{kind === "early_checkin" ? "⏰ Check-in sớm" : "🧳 Đến sớm gửi đồ"}</h3>
         <p className="bk-sub">
           {kind === "early_checkin" ? "Home kiểm tra lịch phòng, nếu phòng sẵn sàng sẽ mở mã sớm cho bạn." : "Home sẽ kiểm tra lịch và mở mã cổng sớm để bạn gửi đồ."}
