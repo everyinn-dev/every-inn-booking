@@ -342,3 +342,4 @@
 .ci-help-btns .bk-btn { margin-top: 0; padding: 0 10px; font-size: 14px; white-space: nowrap; }
 @media (max-width: 359px) { .ci-help-btns { grid-template-columns: 1fr; } }
 .ci-video:only-child { grid-column: 1 / -1; }
+.ci-lightbox { background: rgba(0, 0, 0, 0.94); }
