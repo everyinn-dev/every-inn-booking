@@ -58,6 +58,8 @@
 		"ROOM_PRICING_ENABLED": "true",
 		// PTN-P: the private /partner channel (login, book, pay) — independent of WEB_BOOKING_ENABLED (guests)
 		"PARTNER_BOOKING_ENABLED": "false",
+		// CI-2: /nhan-phong/<key> for EVERY booking (not only web / partner ones). Prod "false" until the owner approves.
+		"CHECKIN_LINK_ENABLED": "false",
 		// PTN-P: "Thu nhập ↗" link (Admin partner portal /partner/income)
 		"ADMIN_PUBLIC_URL": "https://everyinn-admin.hi-everyinn.workers.dev"
 	},
@@ -87,6 +89,7 @@
 				"BRANCH2_ENABLED": "true",
 				"ROOM_PRICING_ENABLED": "true",
 				"PARTNER_BOOKING_ENABLED": "true",
+				"CHECKIN_LINK_ENABLED": "true",
 				"ADMIN_PUBLIC_URL": "https://everyinn-admin-dev.hi-everyinn.workers.dev"
 			},
 			"ratelimits": [

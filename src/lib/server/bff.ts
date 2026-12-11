@@ -24,6 +24,8 @@ export interface BffEnv {
   ADMIN?: Fetcher;
   /** PTN-P: the /partner channel, independent of WEB_BOOKING_ENABLED (guests). Fails closed. */
   PARTNER_BOOKING_ENABLED?: string;
+  /** CI-2: /nhan-phong/<key> for every booking, independent of the web / partner channels. Fails closed. */
+  CHECKIN_LINK_ENABLED?: string;
   /** PTN-P: public Admin origin for the partner "Thu nhập ↗" link */
   ADMIN_PUBLIC_URL?: string;
   /** PTN-P: 5/min per IP — partner login */
@@ -87,6 +89,13 @@ export async function roomPricingEnabled(): Promise<boolean> {
 export async function partnerBookingEnabled(): Promise<boolean> {
   const env = await bffEnv();
   const flag = env.PARTNER_BOOKING_ENABLED ?? (typeof process !== "undefined" ? process.env?.PARTNER_BOOKING_ENABLED : undefined);
+  return flag === "true";
+}
+
+/** CI-2: the guest check-in link (/nhan-phong/<key>) for ALL bookings. Exactly "true" = on; fails closed. */
+export async function checkinLinkEnabled(): Promise<boolean> {
+  const env = await bffEnv();
+  const flag = env.CHECKIN_LINK_ENABLED ?? (typeof process !== "undefined" ? process.env?.CHECKIN_LINK_ENABLED : undefined);
   return flag === "true";
 }
 

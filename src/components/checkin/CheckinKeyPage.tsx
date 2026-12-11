@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { dayOf, timeOf, whenOf } from "@/shared/booking-kit/format";
 import type { CheckinKeyView } from "@/shared/booking-kit/types";
 import { api, copyText } from "@/lib/booking/client";
+import GuidePage from "./GuidePage";
 
 export default function CheckinKeyPage({ checkinKey }: { checkinKey: string }) {
   const [view, setView] = useState<CheckinKeyView | null>(null);
@@ -14,10 +15,12 @@ export default function CheckinKeyPage({ checkinKey }: { checkinKey: string }) {
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
     const r = await api<CheckinKeyView>("GET", `/api/checkin-key/${checkinKey}`);
     setLoading(false);
+    // a background refresh that fails keeps what the guest already sees
+    if (quiet && !r.ok) return;
     if (r.ok && r.data) {
       setView(r.data);
       setError(null);
@@ -77,6 +80,8 @@ export default function CheckinKeyPage({ checkinKey }: { checkinKey: string }) {
       </main>
     );
   }
+  // CI-2: the redesigned per-branch guide (legacy rendering below for an older backend)
+  if (view.page?.configured) return <GuidePage page={view.page} checkinKey={checkinKey} onRefresh={() => load(true)} />;
   const imgs = [
     { url: g.step2Images.checkinImageUrl, alt: g.step2Images.checkinImageAlt, cap: "Nhận phòng" },
     { url: g.step2Images.checkoutImageUrl, alt: g.step2Images.checkoutImageAlt, cap: "Trả phòng" },
