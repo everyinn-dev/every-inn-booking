@@ -8,6 +8,8 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { dayOf, timeOf, whenOf } from "@/shared/booking-kit/format";
 import { api, copyText } from "@/lib/booking/client";
+import type { CheckinGuidePage } from "@/shared/booking-kit/types";
+import GuidePage from "./GuidePage";
 
 type KeyType = "booking_ref" | "social" | "checkin_date_room";
 
@@ -22,6 +24,8 @@ interface Guide {
     step3TaxiDropoffAddress: string | null;
     step4Video: { videoUrl: string | null; posterUrl: string | null; caption: string };
   };
+  /** CI-2: the per-branch guide (agent-core ≥ CI-2) */
+  page?: CheckinGuidePage;
 }
 
 const KEYS: { type: KeyType; label: string }[] = [
@@ -51,10 +55,11 @@ export default function CheckinPage() {
 
   const copy = async (label: string, v: string) => setToast((await copyText(v)) ? `Đã copy ${label}` : "Không copy được — giữ lâu để copy");
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
+  const lookup = async (quiet: boolean) => {
+    if (!quiet) {
+      setBusy(true);
+      setError(null);
+    }
     const r = await api<Guide>("POST", "/api/guest/checkin/lookup", {
       phone,
       secondKeyType: type,
@@ -63,10 +68,16 @@ export default function CheckinPage() {
     setBusy(false);
     if (r.ok && r.data) {
       setGuide(r.data);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    } else setError(r.error?.message ?? "Thông tin chưa khớp.");
+      if (!quiet) window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (!quiet) setError(r.error?.message ?? "Thông tin chưa khớp.");
+  };
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await lookup(false);
   };
 
+  // CI-2: same renderer as /nhan-phong (no help requests: those need the booking's own link)
+  if (guide?.page?.configured) return <GuidePage page={guide.page} poll={false} onRefresh={() => lookup(true)} />;
   if (guide) {
     const b = guide.booking;
     const c = guide.accessCodes;

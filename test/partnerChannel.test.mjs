@@ -27,6 +27,7 @@ import * as pSession from "../src/app/api/partner/sessions/[token]/route.ts";
 import * as pPrice from "../src/app/api/partner/sessions/[token]/price-request/route.ts";
 import * as pOrders from "../src/app/api/partner/orders/route.ts";
 import * as checkinKey from "../src/app/api/checkin-key/[key]/route.ts";
+import * as checkinRequest from "../src/app/api/checkin-key/[key]/request/route.ts";
 
 const ORIGIN = "https://saigonliving.test";
 const TOKEN = "A".repeat(43);
@@ -339,6 +340,33 @@ describe("orders / check-in key", () => {
     assert.equal((await checkinKey.GET(req("GET", "/api/checkin-key/short", { cookies: null }), { params: Promise.resolve({ key: "short" }) })).status, 404);
     setBffTestEnv(env({ PARTNER_BOOKING_ENABLED: "false", WEB_BOOKING_ENABLED: "false" }));
     assert.equal((await checkinKey.GET(req("GET", `/api/checkin-key/${KEY}`, { cookies: null }), { params: Promise.resolve({ key: KEY }) })).status, 404);
+  });
+
+  it("CI-2: CHECKIN_LINK_ENABLED alone opens /nhan-phong for every booking; fails closed", async () => {
+    setBffTestEnv(env({ PARTNER_BOOKING_ENABLED: "false", WEB_BOOKING_ENABLED: "false", CHECKIN_LINK_ENABLED: "true" }));
+    assert.equal((await checkinKey.GET(req("GET", `/api/checkin-key/${KEY}`, { cookies: null }), { params: Promise.resolve({ key: KEY }) })).status, 200);
+    setBffTestEnv(env({ PARTNER_BOOKING_ENABLED: "false", WEB_BOOKING_ENABLED: "false", CHECKIN_LINK_ENABLED: "TRUE" }));
+    assert.equal((await checkinKey.GET(req("GET", `/api/checkin-key/${KEY}`, { cookies: null }), { params: Promise.resolve({ key: KEY }) })).status, 404);
+  });
+
+  it("CI-2: guest request (đến sớm / gửi đồ) → agent-core; same-origin, validated, no-store, flag-gated", async () => {
+    const send = (body, opts = {}) => checkinRequest.POST(req("POST", `/api/checkin-key/${opts.key ?? KEY}/request`, { body, cookies: null, origin: opts.origin }), { params: Promise.resolve({ key: opts.key ?? KEY }) });
+    agentReply = () => json(201, { request: { id: "creq_1", kind: "luggage", status: "open", createdAt: "2026-12-10T01:00:00.000Z" } });
+    const res = await send({ kind: "luggage", arriveAt: "2026-12-10T13:30:00+07:00", note: "  2 vali  " });
+    assert.equal(res.status, 201);
+    assert.match(res.headers.get("cache-control"), /no-store/);
+    const sent = calls.find((c) => c.label === "agent");
+    assert.equal(sent.path, `/internal/v1/web/checkin/key/${KEY}/request`);
+    assert.equal(sent.method, "POST");
+    assert.deepEqual(sent.body, { kind: "luggage", arriveAt: "2026-12-10T06:30:00.000Z", note: "2 vali" });
+    assert.equal(sent.headers["x-ei-client-ip"], "203.0.113.9");
+    assert.equal((await send({ kind: "vip" })).status, 400);
+    assert.equal((await send({ kind: "luggage", arriveAt: "mai 9h" })).status, 400);
+    assert.equal((await send({ kind: "luggage", note: "x".repeat(201) })).status, 400);
+    assert.equal((await send({ kind: "luggage" }, { origin: "https://evil.example" })).status, 403);
+    assert.equal((await send({ kind: "luggage" }, { key: "short" })).status, 404);
+    setBffTestEnv(env({ PARTNER_BOOKING_ENABLED: "false", WEB_BOOKING_ENABLED: "false" }));
+    assert.equal((await send({ kind: "luggage" })).status, 404);
   });
 });
 

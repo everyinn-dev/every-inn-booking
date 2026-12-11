@@ -13,6 +13,7 @@ interface __BaseEnv_CloudflareEnv {
 	BRANCH2_ENABLED: "true" | "false";
 	ROOM_PRICING_ENABLED: "true" | "false";
 	PARTNER_BOOKING_ENABLED: "true" | "false";
+	CHECKIN_LINK_ENABLED: "true" | "false";
 	ADMIN_PUBLIC_URL: "https://everyinn-admin-dev.hi-everyinn.workers.dev" | "https://everyinn-admin.hi-everyinn.workers.dev";
 	ADMIN: Fetcher /* everyinn-admin-dev */ | Fetcher /* everyinn-admin */;
 	CDP_CORE: Fetcher /* everyinn-cdp-core-dev */ | Fetcher /* everyinn-cdp-core */;
@@ -35,6 +36,7 @@ declare namespace Cloudflare {
 		BRANCH2_ENABLED: "true";
 		ROOM_PRICING_ENABLED: "true";
 		PARTNER_BOOKING_ENABLED: "true";
+		CHECKIN_LINK_ENABLED: "true";
 		ADMIN_PUBLIC_URL: "https://everyinn-admin-dev.hi-everyinn.workers.dev";
 		ADMIN: Fetcher /* everyinn-admin-dev */;
 		CDP_CORE: Fetcher /* everyinn-cdp-core-dev */;

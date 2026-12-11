@@ -34,3 +34,7 @@
 # MP-4b: Premier room photos (versioned by file name; replace = new name) — long edge cache
 /rooms/*
   Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+
+# CI-2: check-in guide photos (versioned by file name: facade-v1, checkin-guide-v1…) — long edge cache
+/checkin/*
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400

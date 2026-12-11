@@ -851,7 +851,7 @@
         "x-callers": [
           "landing-bff"
         ],
-        "summary": "PTN-P /nhan-phong/<key>: the check-in page a partner hands to its guest (no identity; the 128-bit key is the capability, only its SHA-256 is stored). Door codes only for a confirmed stay inside the OD-5 window (audited). Unknown / revoked key → 404 CHECKIN_LINK_NOT_FOUND; 5 failures / 15 min / IP (x-ei-client-ip) → 429 RATE_LIMIT_EXCEEDED. A booking found cancelled revokes the link (status cancelled, codes null; 404 afterwards).",
+        "summary": "PTN-P /nhan-phong/<key>: the check-in page a partner hands to its guest (no identity; the 128-bit key is the capability, only its SHA-256 is stored). Door codes only for a confirmed stay inside the OD-5 window (audited). Unknown / revoked key → 404 CHECKIN_LINK_NOT_FOUND; 5 failures / 15 min / IP (x-ei-client-ip) → 429 RATE_LIMIT_EXCEEDED. A booking found cancelled revokes the link (status cancelled, codes null; 404 afterwards). CI-2: + `page` (branch guide, contacts, videos, steps, gate / room codes each with its own visibleFrom, request state).",
         "parameters": [
           {
             "name": "key",
@@ -870,6 +870,78 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CheckinKeyView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error envelope {error:{code,message,request_id,details?}} — Vietnamese message, Cache-Control: private, no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/web/checkin/key/{key}/request": {
+      "post": {
+        "operationId": "checkinRequestByKey",
+        "x-callers": [
+          "landing-bff"
+        ],
+        "summary": "CI-2: the guest asks for an early check-in / luggage drop from the check-in page → Telegram card (staff can open the codes early). 3 / booking / 24 h → 429 TOO_MANY_REQUESTS; confirmed bookings only (409 BOOKING_NOT_ACTIVE); bad key → 404 + IP counter.",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "early_checkin",
+                      "luggage"
+                    ]
+                  },
+                  "arriveAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
                 }
               }
             }

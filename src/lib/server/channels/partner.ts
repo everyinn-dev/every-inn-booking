@@ -10,7 +10,7 @@
  *    Admin 401/403/404 → both cookies cleared + 401; Admin down → 503 (never falls back to the guest flow).
  * Never logged: the JWT, the assertion, phones.
  */
-import { bffEnv, BffError, clientIp, fail, ok, partnerBookingEnabled, rateLimit, strictSameOrigin, TOKEN_RE, webBookingEnabled, type BffEnv, type Limiter } from "../bff";
+import { bffEnv, BffError, checkinLinkEnabled, clientIp, fail, ok, partnerBookingEnabled, rateLimit, strictSameOrigin, TOKEN_RE, webBookingEnabled, type BffEnv, type Limiter } from "../bff";
 
 export const PARTNER_COOKIE = "ei_partner";
 export const ASSERTION_COOKIE = "ei_partner_as";
@@ -289,9 +289,12 @@ export async function partnerRoute(req: Request, opts: RequirePartnerOpts, handl
   }
 }
 
-/** /nhan-phong/<key> is open while EITHER channel is on (prod: partners first, guests later). */
+/**
+ * /nhan-phong/<key> is open while CHECKIN_LINK_ENABLED="true" (CI-2: every booking, e.g. all of dev) OR either booking
+ * channel is on (prod: partners first, guests later).
+ */
 export async function checkinKeyEnabled(): Promise<boolean> {
-  return (await webBookingEnabled()) || (await partnerBookingEnabled());
+  return (await checkinLinkEnabled()) || (await webBookingEnabled()) || (await partnerBookingEnabled());
 }
 
 /** `next` after login: only /partner/* paths of this site, never protocol-relative / encoded tricks. */

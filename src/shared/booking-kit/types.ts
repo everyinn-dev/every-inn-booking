@@ -203,6 +203,50 @@ export interface CheckinKeyView {
   };
   codes: { gateCode: string; lockboxCode: string; wifiName: string | null; wifiPassword: string | null } | null;
   codesVisibleFrom: string;
+  /** CI-2: the redesigned guide (agent-core ≥ CI-1). Missing on an older backend → render the legacy fields. */
+  page?: CheckinKeyPageData;
+}
+
+/** CI-2: one door code tile (gate / room). `code` only while `visible`; `missing` = Home has not set it yet. */
+export interface CheckinCodeView {
+  code: string | null;
+  visible: boolean;
+  /** ISO */
+  visibleFrom: string;
+  missing: boolean;
+  custom: boolean;
+}
+
+export type CheckinRequestKind = "early_checkin" | "luggage";
+export type CheckinRequestStatus = "open" | "gate_opened" | "all_opened" | "declined";
+
+/** CI-2: the guest guide shared by /nhan-phong/<key> and /checkin. Media URLs are same-origin paths. */
+export interface CheckinGuidePage {
+  configured: boolean;
+  branch: { propertyId: string; name: string; address: string | null; mapsUrl: string | null };
+  contacts: { hotline: string | null; hotlineTel: string | null; zaloUrl: string | null; instagramUrl: string | null; messengerUrl: string | null };
+  booking: { code: string; roomNumber: string; roomLabel: string; floorLabel: string | null; checkinAt: string; checkoutAt: string; status: string; guestFirstName: string | null };
+  codes: { gate: CheckinCodeView; room: CheckinCodeView; untilAt: string };
+  arrivalText: string | null;
+  walkingTip: string | null;
+  facadeImageUrl: string | null;
+  /** branch videos, then the room's own clip last */
+  videos: { url: string; posterUrl: string | null; caption: string }[];
+  /** door-opening steps, codes filled in (or "🔒 hiện lúc …") */
+  steps: string[];
+  roomNote: string | null;
+  checkinImageUrl: string | null;
+  checkoutImageUrl: string | null;
+  rulesImageUrl: string | null;
+  wifi: { name: string | null; password: string | null };
+  notes: string[];
+  taxi: { text: string | null; address: string | null };
+}
+
+/** CI-2: /nhan-phong/<key> adds the guest's early check-in / luggage request. */
+export interface CheckinKeyPageData extends CheckinGuidePage {
+  request: { kind: CheckinRequestKind; status: CheckinRequestStatus; createdAt: string } | null;
+  requestsEnabled: boolean;
 }
 
 export interface SessionView {
