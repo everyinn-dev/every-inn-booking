@@ -286,12 +286,14 @@ export default function GuidePage({
             </h2>
             {keyPage.request ? (
               <div className={`bk-banner ${keyPage.request.status === "declined" ? "bk-banner-warn" : keyPage.request.status === "open" ? "bk-banner-info" : "bk-banner-success"}`}>
-                <b>{REQUEST_KIND_LABEL[keyPage.request.kind]}:</b> {requestStatusText(keyPage.request.status)}
+                <span>
+                  <b>{REQUEST_KIND_LABEL[keyPage.request.kind]}:</b> {requestStatusText(keyPage.request.status)}
+                </span>
               </div>
             ) : (
               <p className="bk-sub">Bạn đến sớm hơn giờ nhận phòng? Gửi yêu cầu, Home kiểm tra lịch phòng rồi mở mã sớm cho bạn.</p>
             )}
-            <div className="bk-grid-2" style={{ marginTop: 10 }}>
+            <div className="ci-help-btns">
               <button type="button" className="bk-btn bk-btn-outline" onClick={() => setSheet("early_checkin")}>
                 ⏰ Check-in sớm
               </button>
@@ -359,7 +361,7 @@ function CodeTile({ label, v, onCopy, privateNote }: { label: string; v: Checkin
 function VideoCard({ url, poster, caption }: { url: string; poster: string | null; caption: string }) {
   const [on, setOn] = useState(false);
   return (
-    <figure className="ci-video">
+    <figure className={on ? "ci-video ci-video-on" : "ci-video"}>
       {on ? (
         <video className="bk-video" src={url} poster={poster ?? undefined} controls playsInline autoPlay preload="none" />
       ) : (
