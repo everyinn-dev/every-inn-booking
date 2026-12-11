@@ -296,7 +296,7 @@
 .ci-hello { font-size: 15px; color: var(--bk-muted); }
 .ci-countdown { margin-top: 12px; font-weight: 600; }
 .ci-h2 { font-size: 17px; font-weight: 700; margin-bottom: 12px; }
-.ci-actions { position: sticky; top: 0; z-index: 20; display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px; margin: 8px 0; background: var(--bk-page); scrollbar-width: none; }
+.ci-actions { position: sticky; top: var(--header-h, 60px); z-index: 20; display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px; margin: 8px 0; background: var(--bk-page); scrollbar-width: none; }
 .ci-actions::-webkit-scrollbar { display: none; }
 .ci-chip { flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; background: #fff; border: 1px solid var(--bk-border-strong); color: var(--c-black); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .ci-chip:first-child { background: var(--c-black); color: #fff; border-color: var(--c-black); }
@@ -328,9 +328,12 @@
 .ci-hotline { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 16px 0 8px; padding: 16px; border-radius: 16px; background: var(--c-black); color: #fff; text-decoration: none; }
 .ci-hotline span { font-size: 13px; color: #bbb; }
 .ci-hotline strong { font-size: 22px; letter-spacing: .02em; }
-.ci-lightbox { display: flex; flex-direction: column; padding: 0; place-items: initial; }
+.ci-lightbox { display: flex; flex-direction: column; padding: 0; place-items: initial; z-index: 500; height: 100dvh; }
+.ci-scrim { z-index: 450; }
+.ci-sheet { z-index: 451; }
 .ci-lb-bar, .ci-lb-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; color: #fff; font-size: 14px; }
-.ci-lb-stage { flex: 1; display: grid; place-items: center; overflow: hidden; touch-action: none; user-select: none; }
-.ci-lb-stage img { max-width: 100%; max-height: 100%; border-radius: 0; will-change: transform; }
+.ci-lb-stage { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; user-select: none; }
+.ci-lb-stage img { max-width: 100%; max-height: calc(100dvh - 130px); object-fit: contain; border-radius: 0; will-change: transform; }
 .ci-lb-btn { min-width: 44px; min-height: 44px; border: 0; border-radius: 999px; background: rgba(255,255,255,.15); color: #fff; font-size: 22px; cursor: pointer; }
 .ci-lb-hint { color: #bbb; font-size: 12px; text-align: center; padding: 0 0 12px; }
+.ci-sheet .bk-grid-2 .bk-btn { margin-top: 0; }
