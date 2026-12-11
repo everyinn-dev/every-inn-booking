@@ -1,4 +1,5 @@
 import { BffError, bffEnv, partnerBookingEnabled, rateLimit, readJson, strictSameOrigin } from "@/lib/server/bff";
+import { toVnLocalPhone } from "@/lib/phone";
 import { assertionCookie, fetchMe, LOGIN_FAILED_MESSAGE, loginPartner, partnerCookie, partnerFail, partnerOk } from "@/lib/server/channels/partner";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,9 @@ export async function POST(req: Request) {
     const env = await bffEnv();
     await rateLimit(env, req, "PARTNER_AUTH_RL");
     const b = await readJson(req, 2048);
-    const login = typeof b.phone === "string" ? b.phone.trim().slice(0, 64) : "";
+    const rawLogin = typeof b.phone === "string" ? b.phone.trim().slice(0, 64) : "";
+    // "+84 906 …", "0906.314.109" → "0906314109" (Admin stores staff phones in the local form)
+    const login = toVnLocalPhone(rawLogin) ?? rawLogin;
     const password = typeof b.password === "string" ? b.password.slice(0, 256) : "";
     if (!login || !password) throw new BffError(400, "VALIDATION_FAILED", "Nhập số điện thoại và mật khẩu.");
     const { jwt } = await loginPartner(env, login, password);

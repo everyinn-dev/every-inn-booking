@@ -4,6 +4,7 @@
  * the owner's 4 blocks in a fixed order: (1) text + copy tiles for gate / room / lockbox / wifi, (2) check-in &
  * check-out pictures, (3) taxi note + copy the 71/31 address, (4) the alley video. Codes only inside the window.
  */
+import { toVnLocalPhone } from "@/lib/phone";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { dayOf, timeOf, whenOf } from "@/shared/booking-kit/format";
@@ -61,7 +62,7 @@ export default function CheckinPage() {
       setError(null);
     }
     const r = await api<Guide>("POST", "/api/guest/checkin/lookup", {
-      phone,
+      phone: toVnLocalPhone(phone) ?? phone.trim(),
       secondKeyType: type,
       ...(type === "checkin_date_room" ? { checkinDate: date, roomNumber: room } : { secondKeyValue: value }),
     });

@@ -10,6 +10,7 @@
  *    Admin 401/403/404 → both cookies cleared + 401; Admin down → 503 (never falls back to the guest flow).
  * Never logged: the JWT, the assertion, phones.
  */
+import { toVnLocalPhone } from "@/lib/phone";
 import { bffEnv, BffError, checkinLinkEnabled, clientIp, fail, ok, partnerBookingEnabled, rateLimit, strictSameOrigin, TOKEN_RE, webBookingEnabled, type BffEnv, type Limiter } from "../bff";
 
 export const PARTNER_COOKIE = "ei_partner";
@@ -346,7 +347,9 @@ export function parsePartnerGuest(b: Record<string, unknown>): Record<string, un
   }
   const guestName = str(b.guestName, 120);
   if (!guestName || guestName.length < 2) throw new BffError(400, "VALIDATION_FAILED", "Vui lòng nhập tên khách.", { field: "guestName" });
-  const guestPhone = str(b.guestPhone, 32);
+  const rawPhone = str(b.guestPhone, 32);
+  // "+84 906 …" / "0906.123.456" → "0906123456"; anything else goes on as typed and agent-core answers INVALID_PHONE
+  const guestPhone = rawPhone ? (toVnLocalPhone(rawPhone) ?? rawPhone) : undefined;
   const guestSocial = str(b.guestSocial, 200);
   if (!guestPhone && !guestSocial) throw new BffError(422, "GUEST_CONTACT_REQUIRED", "Cần SĐT khách hoặc một tài khoản Zalo / Instagram / Facebook.", { field: "guestPhone" });
   const eta = str(b.eta, 5);

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { vnd } from "@/shared/booking-kit/format";
 import type { SearchRoom } from "@/shared/booking-kit/types";
 import type { Addons } from "./RoomResultCard";
+import { toVnLocalPhone } from "@/lib/phone";
 
 export interface HoldConflict {
   existingRoomLabel: string;
@@ -56,8 +57,8 @@ export default function PhoneHoldModal({
 
   if (!open || !room) return null;
 
-  const cleanPhone = phone.replace(/\D/g, "").replace(/^84/, "0");
-  const phoneOk = /^0[35789]\d{8}$/.test(cleanPhone);
+  const cleanPhone = toVnLocalPhone(phone) ?? phone.replace(/\D/g, "");
+  const phoneOk = !!toVnLocalPhone(phone);
 
   const handleSubmit = async (e?: React.FormEvent, forceSwitch = false) => {
     if (e) e.preventDefault();

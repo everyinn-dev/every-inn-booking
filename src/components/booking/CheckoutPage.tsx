@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toVnLocalPhone } from "@/lib/phone";
 import { dayOf, mmss, stayLabel, timeOf, vnd } from "@/shared/booking-kit/format";
 import { useLongPoll, useServerCountdown } from "@/shared/booking-kit/live";
 import { LIVE_STATUSES, TIER_LABEL, type Preview, type SessionView } from "@/shared/booking-kit/types";
@@ -255,19 +256,20 @@ function GuestForm({ token, session, onSaved, say }: { token: string; session: S
   const [preview, setPreview] = useState<Preview | null>(null);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const phoneOk = /^0[35789]\d{8}$/.test(phone.replace(/\D/g, "").replace(/^84/, "0"));
+  const cleanPhone = toVnLocalPhone(phone);
+  const phoneOk = !!cleanPhone;
 
   const runPreview = useCallback(
     async (opts: { promotionCode?: string | null; voucher?: string | null | "none" } = {}) => {
       const r = await api<Preview>("POST", `/api/guest/sessions/${token}/preview`, {
-        ...(phoneOk ? { phone } : {}),
+        ...(cleanPhone ? { phone: cleanPhone } : {}),
         ...((opts.promotionCode ?? codeApplied) ? { promotionCode: opts.promotionCode ?? codeApplied } : {}),
         ...((opts.voucher ?? voucherId) === "none" ? { noVoucher: true } : (opts.voucher ?? voucherId) ? { voucherId: opts.voucher ?? voucherId } : {}),
       });
       if (r.ok && r.data) setPreview(r.data);
       return r;
     },
-    [token, phone, phoneOk, codeApplied, voucherId],
+    [token, cleanPhone, codeApplied, voucherId],
   );
 
   // the member tier + voucher wallet appear as soon as the phone is valid (debounced)
@@ -295,12 +297,12 @@ function GuestForm({ token, session, onSaved, say }: { token: string; session: S
     e.preventDefault();
     const errs: Record<string, string> = {};
     if (name.trim().length < 2) errs.name = "Nhập họ tên người nhận phòng.";
-    if (!phoneOk) errs.phone = "Số di động Việt Nam 10 số, vd 0906 123 456.";
+    if (!phoneOk) errs.phone = "Số di động Việt Nam 10 số, vd 0906 123 456 hoặc +84 906 123 456.";
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setSaving(true);
     const r = await api<{ session: SessionView }>("PATCH", `/api/guest/sessions/${token}`, {
-      guest: { name, phone, zalo: zalo || undefined, instagram: social ? ig : undefined, facebook: social ? fb : undefined, note },
+      guest: { name, phone: cleanPhone ?? phone, zalo: zalo || undefined, instagram: social ? ig : undefined, facebook: social ? fb : undefined, note },
       ...(codeApplied ? { promotionCode: codeApplied } : {}),
       ...(voucherId === "none" ? { noVoucher: true } : voucherId ? { voucherId } : {}),
     });
