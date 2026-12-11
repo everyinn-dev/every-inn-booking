@@ -1,4 +1,5 @@
 "use client";
+import { toVnLocalPhone } from "@/lib/phone";
 import React, { useState } from 'react';
 
 type Tier = 'not_member' | 'bronze' | 'silver' | 'gold';
@@ -186,7 +187,7 @@ export default function LoyaltyLookup({
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const value = phone.trim();
+    const value = toVnLocalPhone(phone) ?? phone.trim();
     if (state.kind === 'loading') return;
     if (!/^[0-9+\s().-]{8,32}$/.test(value)) {
       setState({ kind: 'error', message: 'Vui lòng nhập số điện thoại hợp lệ.' });

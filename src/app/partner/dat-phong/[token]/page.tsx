@@ -37,7 +37,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const seenPrice = parseSeenPrice((await searchParams).gia);
   return (
     <>
-      <Header showSelfBooking={false} />
+      <Header showSelfBooking={false} partner="in" />
       <PartnerBar name={pp.partner.name} sessionExpiresAt={pp.partner.sessionExpiresAt} incomeUrl={pp.incomeUrl} />
       <PartnerCheckoutPage token={token} initial={initial} seenPrice={seenPrice} />
     </>

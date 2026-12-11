@@ -1,3 +1,4 @@
+import { toVnLocalPhone } from "@/lib/phone";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 
 export const dynamic = "force-dynamic";
@@ -57,6 +58,8 @@ export async function POST(req: Request) {
   if (phone.length < 8 || phone.length > 32 || !/^[0-9+\s().-]+$/.test(phone)) {
     return json({ error: "invalid_phone" }, 400);
   }
+  // "+84 906 …", "0084…", "+84 0906…" → "0906…" before CDP (which keeps its own E.164 key)
+  phone = toVnLocalPhone(phone) ?? phone;
 
   const env = await getEnv();
   const loyaltyEnabled = env.LOYALTY_ENABLED ?? (typeof process !== "undefined" ? process.env?.LOYALTY_ENABLED : undefined);

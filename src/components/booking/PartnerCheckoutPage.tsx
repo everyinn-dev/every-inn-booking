@@ -10,10 +10,12 @@
  */
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { dayOf, mmss, stayLabel, timeOf, vnd } from "@/shared/booking-kit/format";
 import { useLongPoll, useServerCountdown } from "@/shared/booking-kit/live";
 import { LIVE_STATUSES, type SessionView } from "@/shared/booking-kit/types";
 import { copyText, roomMedia } from "@/lib/booking/client";
+import { formatVnPhone, toVnLocalPhone } from "@/lib/phone";
 import { absoluteCheckinLink, awaitingConfirmAfterPaid, billRows, bpsLabel, heldPriceText, paidFullText, previewCommission, priceRequestError, priceRequestPlaceholder, priceRequestText } from "@/lib/booking/partnerView";
 import { newActionKey, partnerChannel as ch } from "@/features/booking/channels/partner";
 import { PREMIER_ROOMS } from "@/data/premierRooms";
@@ -25,6 +27,7 @@ const sessionUrl = (token: string) => `${ch.apiBase}/sessions/${token}`;
 
 export default function PartnerCheckoutPage({ token, initial, seenPrice = null }: { token: string; initial: SessionView | null; seenPrice?: number | null }) {
   const [toast, say] = useToast();
+  const router = useRouter();
   const live = useLongPoll<SessionView>({
     url: (v) => `${sessionUrl(token)}/live?v=${v}`,
     initial,
@@ -33,7 +36,6 @@ export default function PartnerCheckoutPage({ token, initial, seenPrice = null }
   const s = live.data;
   const left = useServerCountdown(s?.expiresAt, s?.serverNow);
   const [editing, setEditing] = useState(false);
-  const [paying, setPaying] = useState(false);
   const [asking, setAsking] = useState(false);
   const [sheet, setSheet] = useState(false);
   // the price the partner saw vs the held total (Core) — computed once from the first paint, then `?gia=` is dropped
@@ -86,76 +88,49 @@ export default function PartnerCheckoutPage({ token, initial, seenPrice = null }
   const isLive = LIVE_STATUSES.includes(s.status);
   const paidFull = awaitingConfirmAfterPaid(s);
   const pr = s.priceRequest ?? null;
-  const step = s.status === "holding" || editing ? 1 : isLive ? 2 : 3;
+  // one step for "guest + bill" (pay, request a price, drop the room), one for paying (QR + bill + guest, ← back)
+  const onForm = s.status === "holding" || (s.status === "awaiting_payment" && editing && s.can.editGuest);
+  const step = onForm ? 1 : isLive ? 2 : 3;
   const media = roomMedia(roomNumberOf(s));
-  const cancel = async () => {
+  const cancel = async (thenSearch = false) => {
     setSheet(false);
     const r = await ch.api<{ session: SessionView }>("DELETE", sessionUrl(token));
-    if (r.ok && r.data) live.setData(r.data.session);
-    else say(r.error?.message ?? "Chưa huỷ được, thử lại nhé.");
+    if (r.ok && r.data) {
+      if (thenSearch) return router.push(ch.searchHref);
+      live.setData(r.data.session);
+    } else say(r.error?.message ?? "Chưa huỷ được, thử lại nhé.");
   };
   const update = (n: SessionView) => live.setData(n);
 
   let main: React.ReactNode;
   if (paidFull) {
     main = <PaidWaiting session={s} />;
-  } else if (s.status === "holding" || (editing && s.can.editGuest)) {
-    main = <GuestForm token={token} session={s} onSaved={(n) => (update(n), setEditing(false))} say={say} />;
-  } else if (s.status === "underpaid" || (s.status === "awaiting_payment" && paying)) {
+  } else if (onForm) {
+    main = (
+      <GuestBillStep
+        token={token}
+        session={s}
+        left={left}
+        asking={asking}
+        setAsking={setAsking}
+        onPay={(n) => (update(n), setEditing(false))}
+        onSaved={update}
+        onStale={refresh}
+        onDrop={() => setSheet(true)}
+        say={say}
+      />
+    );
+  } else if (s.status === "underpaid" || s.status === "awaiting_payment") {
     main = (
       <>
-        <PaymentPanel token={token} session={s} onUpdate={update} say={say} onEdit={() => setEditing(true)} channel="partner" editLabel="Sửa thông tin khách" />
-        {s.status === "awaiting_payment" ? (
-          <button type="button" className="bk-btn bk-btn-ghost bk-btn-block" onClick={() => setPaying(false)}>
-            ← Xem lại bill
-          </button>
-        ) : null}
-      </>
-    );
-  } else if (s.status === "awaiting_payment") {
-    main = (
-      <div className="bk-card">
-        <h1 className="bk-title" style={{ marginTop: 0 }}>
-          Bill chi tiết
-        </h1>
-        {pr ? <PriceBanner session={s} /> : null}
-        {s.priceNotice ? (
-          <div className="bk-banner bk-banner-warn" role="status">
-            Giá vừa thay đổi: <s>{vnd(s.priceNotice.oldPayable)}</s> → <b>{vnd(s.priceNotice.newPayable)}</b>
-            {s.priceNotice.oldPromotion ? ` (ưu đãi “${s.priceNotice.oldPromotion}” ${s.priceNotice.reason === "PROMOTION_ENDED" ? "đã hết" : "vừa đổi"})` : ""}.
-          </div>
-        ) : null}
-        <BillLines session={s} />
-        <div className="bk-copy-row" style={{ marginTop: 12 }}>
-          <div>
-            <span>Mã chuyển khoản</span>
-            <strong>{s.payment?.reference ?? "—"}</strong>
-          </div>
-          <div style={{ textAlign: "right" }}>
-            <span>Giữ phòng còn</span>
-            <strong>{mmss(left)}</strong>
-          </div>
+        <PaymentPanel token={token} session={s} onUpdate={update} say={say} onEdit={() => setEditing(true)} channel="partner" editLabel="← Sửa thông tin khách / bill" />
+        <div className="bk-card">
+          <div className="bk-section-label">Bill chi tiết</div>
+          {pr ? <PriceBanner session={s} /> : null}
+          <BillLines session={s} />
+          <GuestSummary session={s} />
         </div>
-        {asking ? (
-          <PriceRequestForm token={token} session={s} onDone={(n) => (n ? update(n) : void refresh(), setAsking(false))} onStale={refresh} onClose={() => setAsking(false)} say={say} />
-        ) : (
-          <div style={{ display: "grid", gap: 8, marginTop: 16 }}>
-            <button type="button" className="bk-btn bk-btn-primary bk-btn-block" onClick={() => setPaying(true)}>
-              Thanh toán {vnd(s.remaining || s.amountDue)}
-            </button>
-            {s.can.requestPrice ? (
-              <button type="button" className="bk-btn bk-btn-outline bk-btn-block" onClick={() => setAsking(true)}>
-                Request giá khác
-              </button>
-            ) : null}
-            {s.can.editGuest ? (
-              <button type="button" className="bk-btn bk-btn-ghost bk-btn-block" onClick={() => setEditing(true)}>
-                Sửa thông tin khách
-              </button>
-            ) : null}
-          </div>
-        )}
-      </div>
+      </>
     );
   } else if (s.status === "price_requested") {
     main = <PriceWaiting session={s} onCancel={() => setSheet(true)} />;
@@ -248,11 +223,11 @@ export default function PartnerCheckoutPage({ token, initial, seenPrice = null }
               </div>
               {s.can.cancel ? (
                 <div className="bk-between" style={{ marginTop: 12 }}>
-                  <Link className="bk-link" href={ch.searchHref}>
-                    Tìm phòng khác
-                  </Link>
+                  <button type="button" className="bk-link" onClick={() => setSheet(true)}>
+                    Chọn phòng khác
+                  </button>
                   <button type="button" className="bk-btn bk-btn-danger" style={{ minHeight: 40 }} onClick={() => setSheet(true)}>
-                    Huỷ đơn
+                    Bỏ phòng này
                   </button>
                 </div>
               ) : null}
@@ -278,7 +253,7 @@ export default function PartnerCheckoutPage({ token, initial, seenPrice = null }
         <>
           <div className="bk-scrim" onClick={() => setSheet(false)} />
           <div className="bk-sheet" role="dialog" aria-modal="true" aria-labelledby="bk-sheet-title">
-            <h3 id="bk-sheet-title">Huỷ đơn này?</h3>
+            <h3 id="bk-sheet-title">Bỏ phòng này?</h3>
             <p className="bk-sub">
               Phòng {s.room.label} sẽ được trả lại ngay cho khách khác.{s.status === "price_requested" ? " Request giá đang chờ cũng được đóng." : " Nếu bạn đã chuyển khoản, đừng huỷ — bấm “Tôi đã chuyển khoản”."}
             </p>
@@ -286,7 +261,12 @@ export default function PartnerCheckoutPage({ token, initial, seenPrice = null }
               <button type="button" className="bk-btn bk-btn-primary bk-btn-block" onClick={() => setSheet(false)}>
                 Tiếp tục giữ phòng
               </button>
-              <button type="button" className="bk-btn bk-btn-danger bk-btn-block" onClick={cancel}>
+              {s.status !== "price_requested" ? (
+                <button type="button" className="bk-btn bk-btn-outline bk-btn-block" onClick={() => void cancel(true)}>
+                  Bỏ phòng này & chọn phòng khác
+                </button>
+              ) : null}
+              <button type="button" className="bk-btn bk-btn-danger bk-btn-block" onClick={() => void cancel()}>
                 Huỷ đơn
               </button>
             </div>
@@ -346,90 +326,199 @@ function PriceBanner({ session: s }: { session: SessionView }) {
   );
 }
 
-// ── step 1: the guest the partner books for ─────────────────────────────────────────────────
+// ── step 1: the guest the partner books for + the bill, all on one card ─────────────────────
 
-function GuestForm({ token, session: s, onSaved, say }: { token: string; session: SessionView; onSaved: (s: SessionView) => void; say: Say }) {
+type Draft = { name: string; phone: string; social: string; eta: string; note: string };
+
+/** What the partner typed last time (agent-core returns its own guest's contact to the partner, never to a guest). */
+function draftOf(s: SessionView): Draft {
   const g = s.guest;
-  const [name, setName] = useState(g?.name ?? "");
-  const [phone, setPhone] = useState("");
-  const [social, setSocial] = useState(g?.instagram ?? g?.facebook ?? g?.zalo ?? "");
-  const [eta, setEta] = useState("");
-  const [note, setNote] = useState(g?.note ?? "");
-  const [saving, setSaving] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const phone = toVnLocalPhone(g?.phone) ?? "";
+  const zalo = g?.zalo && toVnLocalPhone(g.zalo) !== phone ? g.zalo : "";
+  return { name: g?.name ?? "", phone: phone ? formatVnPhone(phone) : "", social: g?.instagram ?? g?.facebook ?? zalo ?? "", eta: g?.eta ?? "", note: g?.note ?? "" };
+}
+const sameDraft = (a: Draft, b: Draft) =>
+  a.name.trim() === b.name.trim() && (toVnLocalPhone(a.phone) ?? a.phone.trim()) === (toVnLocalPhone(b.phone) ?? b.phone.trim()) && a.social.trim() === b.social.trim() && a.eta === b.eta && a.note.trim() === b.note.trim();
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (saving) return;
+function GuestBillStep({
+  token,
+  session: s,
+  left,
+  asking,
+  setAsking,
+  onPay,
+  onSaved,
+  onStale,
+  onDrop,
+  say,
+}: {
+  token: string;
+  session: SessionView;
+  left: number;
+  asking: boolean;
+  setAsking: (v: boolean) => void;
+  onPay: (s: SessionView) => void;
+  onSaved: (s: SessionView) => void;
+  onStale: () => Promise<void>;
+  onDrop: () => void;
+  say: Say;
+}) {
+  const saved = draftOf(s);
+  const [d, setD] = useState<Draft>(saved);
+  const set = (k: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement>) => setD((x) => ({ ...x, [k]: e.target.value }));
+  const [busy, setBusy] = useState<"pay" | "price" | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const pr = s.priceRequest ?? null;
+  // a price request needs the guest saved first; it is offered while nothing is paid / asked yet (agent-core decides)
+  const canAskPrice = s.status === "holding" ? !pr && !s.segments?.length && s.paidAmount === 0 : !!s.can.requestPrice;
+
+  /** Validate, then PATCH only when something changed (or the guest was never saved) — one Telegram card edit. */
+  const save = async (): Promise<SessionView | null> => {
     const errs: Record<string, string> = {};
-    if (name.trim().length < 2) errs.name = "Nhập tên khách.";
-    const cleanPhone = phone.replace(/\D/g, "").replace(/^84/, "0");
-    if (phone.trim() && !/^0\d{9}$/.test(cleanPhone)) errs.phone = "Số di động Việt Nam 10 số, vd 0906 123 456.";
-    if (!phone.trim() && !social.trim()) errs.phone = "Cần SĐT khách hoặc một tài khoản Zalo / Instagram / Facebook.";
+    if (d.name.trim().length < 2) errs.name = "Nhập tên khách.";
+    const phone = toVnLocalPhone(d.phone);
+    if (d.phone.trim() && !phone) errs.phone = "Số di động Việt Nam 10 số, vd 0906 123 456 hoặc +84 906 123 456.";
+    if (!d.phone.trim() && !d.social.trim()) errs.phone = "Cần SĐT khách hoặc một tài khoản Zalo / Instagram / Facebook.";
     setErrors(errs);
-    if (Object.keys(errs).length) return;
-    setSaving(true);
+    if (Object.keys(errs).length) return null;
+    if (s.status !== "holding" && sameDraft(d, saved)) return s;
     const r = await ch.api<{ session: SessionView }>("PATCH", sessionUrl(token), {
-      guestName: name.trim(),
-      ...(phone.trim() ? { guestPhone: cleanPhone } : {}),
-      ...(social.trim() ? { guestSocial: social.trim() } : {}),
+      guestName: d.name.trim(),
+      ...(phone ? { guestPhone: phone } : {}),
+      ...(d.social.trim() ? { guestSocial: d.social.trim() } : {}),
       numGuests: s.numGuests,
-      ...(eta ? { eta } : {}),
-      ...(note.trim() ? { note: note.trim() } : {}),
+      ...(d.eta ? { eta: d.eta } : {}),
+      ...(d.note.trim() ? { note: d.note.trim() } : {}),
     });
-    setSaving(false);
-    if (r.ok && r.data) return onSaved(r.data.session);
+    if (r.ok && r.data) {
+      setD(draftOf(r.data.session));
+      return r.data.session;
+    }
     const code = r.error?.code;
     if (code === "INVALID_PHONE" || code === "GUEST_CONTACT_REQUIRED") setErrors({ phone: r.error!.message });
     else if (code === "VALIDATION_FAILED" && r.error?.details?.field === "guestName") setErrors({ name: r.error.message });
     say(r.error?.message ?? "Chưa lưu được, thử lại nhé.");
+    return null;
+  };
+
+  const pay = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy("pay");
+    const n = await save();
+    setBusy(null);
+    if (n) onPay(n);
+  };
+  const askPrice = async () => {
+    if (busy) return;
+    setBusy("price");
+    const n = await save();
+    setBusy(null);
+    if (!n) return;
+    if (n !== s) onSaved(n);
+    if (n.can.requestPrice) setAsking(true);
+    else say("Đơn này không request giá được nữa.");
   };
 
   return (
-    <form className="bk-card" onSubmit={submit} noValidate>
+    <form className="bk-card" onSubmit={pay} noValidate>
       <h1 className="bk-title" style={{ marginTop: 0 }}>
-        Thông tin khách của bạn
+        Thông tin khách & bill
       </h1>
-      <p className="bk-sub">Home dùng thông tin này để liên hệ khách và gửi hướng dẫn nhận phòng. Lưu xong bạn xem bill chi tiết.</p>
+      <p className="bk-sub">Home dùng thông tin này để liên hệ khách và gửi hướng dẫn nhận phòng.</p>
       <label className="bk-field">
         <span className="bk-field-label">
           Tên khách <span style={{ color: "var(--bk-danger)" }}>*</span>
         </span>
-        <input className="bk-input" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!errors.name} placeholder="Nguyễn Văn An" maxLength={120} autoComplete="off" />
+        <input className="bk-input" value={d.name} onChange={set("name")} aria-invalid={!!errors.name} placeholder="Nguyễn Văn An" maxLength={120} autoComplete="off" />
         {errors.name ? <p className="bk-error-text">{errors.name}</p> : null}
       </label>
-      <label className="bk-field">
-        <span className="bk-field-label">SĐT khách</span>
-        <span className="bk-field-hint">Cần SĐT hoặc ít nhất một tài khoản Zalo / Instagram / Facebook của khách.</span>
-        <input className="bk-input" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={!!errors.phone} placeholder={g?.phoneMasked ? `Đã lưu ${g.phoneMasked} — nhập lại nếu cần` : "0906 123 456"} autoComplete="off" />
-        {errors.phone ? <p className="bk-error-text">{errors.phone}</p> : null}
-      </label>
-      <label className="bk-field">
-        <span className="bk-field-label">Zalo / Instagram / Facebook</span>
-        <input className="bk-input" value={social} onChange={(e) => setSocial(e.target.value)} placeholder="@tenkhach, link Facebook hoặc số Zalo" maxLength={200} autoComplete="off" />
-      </label>
+      <div className="bk-grid-2">
+        <label className="bk-field">
+          <span className="bk-field-label">SĐT khách</span>
+          <input className="bk-input" type="tel" inputMode="tel" value={d.phone} onChange={set("phone")} onBlur={() => setD((x) => ({ ...x, phone: toVnLocalPhone(x.phone) ? formatVnPhone(x.phone) : x.phone }))} aria-invalid={!!errors.phone} placeholder="0906 123 456" autoComplete="off" />
+        </label>
+        <label className="bk-field">
+          <span className="bk-field-label">Zalo / Instagram / Facebook</span>
+          <input className="bk-input" value={d.social} onChange={set("social")} placeholder="@tenkhach hoặc link" maxLength={200} autoComplete="off" />
+        </label>
+      </div>
+      {errors.phone ? <p className="bk-error-text">{errors.phone}</p> : <p className="bk-field-hint">Cần SĐT hoặc ít nhất một tài khoản mạng xã hội của khách.</p>}
       <div className="bk-grid-2">
         <div className="bk-field">
           <span className="bk-field-label">Số khách</span>
           <div className="bk-input" aria-readonly style={{ display: "flex", alignItems: "center" }}>
             {s.numGuests} khách
           </div>
-          <span className="bk-field-hint">Đổi số khách thì tìm lại phòng.</span>
         </div>
         <label className="bk-field">
           <span className="bk-field-label">Giờ đến dự kiến</span>
-          <input className="bk-input" type="time" step={1800} value={eta} onChange={(e) => setEta(e.target.value)} />
+          <input className="bk-input" type="time" step={1800} value={d.eta} onChange={set("eta")} />
         </label>
       </div>
       <label className="bk-field">
         <span className="bk-field-label">Ghi chú cho Home</span>
-        <input className="bk-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Vd: khách cần thêm khăn" maxLength={300} />
+        <input className="bk-input" value={d.note} onChange={set("note")} placeholder="Vd: khách cần thêm khăn" maxLength={300} />
       </label>
-      <p className="bk-help">Giá đã gồm ưu đãi công khai — không áp mã ưu đãi / voucher cho đơn partner.</p>
-      <button type="submit" className="bk-btn bk-btn-primary bk-btn-block" style={{ marginTop: 16 }} disabled={saving}>
-        {saving ? "Đang lưu…" : "Xem bill chi tiết"}
-      </button>
+
+      <hr className="bk-hr" />
+      {pr ? <PriceBanner session={s} /> : null}
+      {s.priceNotice ? (
+        <div className="bk-banner bk-banner-warn" role="status">
+          Giá vừa thay đổi: <s>{vnd(s.priceNotice.oldPayable)}</s> → <b>{vnd(s.priceNotice.newPayable)}</b>
+          {s.priceNotice.oldPromotion ? ` (ưu đãi “${s.priceNotice.oldPromotion}” ${s.priceNotice.reason === "PROMOTION_ENDED" ? "đã hết" : "vừa đổi"})` : ""}.
+        </div>
+      ) : null}
+      <BillLines session={s} />
+      <p className="bk-help">Giá đã gồm ưu đãi công khai — không áp mã ưu đãi / voucher cho đơn partner. Giữ phòng còn {mmss(left)}.</p>
+
+      {asking ? (
+        <PriceRequestForm token={token} session={s} onDone={(n) => (n ? onSaved(n) : void onStale(), setAsking(false))} onStale={onStale} onClose={() => setAsking(false)} say={say} />
+      ) : (
+        <div style={{ display: "grid", gap: 8, marginTop: 16 }}>
+          <button type="submit" className="bk-btn bk-btn-primary bk-btn-block" disabled={!!busy}>
+            {busy === "pay" ? "Đang lưu…" : `Thanh toán ${vnd(s.remaining || s.amountDue)}`}
+          </button>
+          {canAskPrice ? (
+            <button type="button" className="bk-btn bk-btn-outline bk-btn-block" onClick={() => void askPrice()} disabled={!!busy}>
+              {busy === "price" ? "Đang lưu…" : "Request giá khác"}
+            </button>
+          ) : null}
+          {s.can.cancel ? (
+            <button type="button" className="bk-btn bk-btn-ghost bk-btn-block" onClick={onDrop} disabled={!!busy}>
+              Bỏ phòng này / chọn lại phòng
+            </button>
+          ) : null}
+        </div>
+      )}
     </form>
+  );
+}
+
+/** Read-only guest block on the payment step (what the bill and the check-in message go out with). */
+function GuestSummary({ session: s }: { session: SessionView }) {
+  const g = s.guest;
+  if (!g) return null;
+  const d = draftOf(s);
+  const rows = [
+    ["Khách", d.name],
+    ["SĐT", d.phone],
+    ["Mạng xã hội", d.social],
+    ["Giờ đến dự kiến", d.eta],
+    ["Ghi chú", d.note],
+  ].filter(([, v]) => v);
+  return (
+    <div style={{ marginTop: 12 }}>
+      <div className="bk-section-label">Thông tin khách</div>
+      <div className="bk-amounts" style={{ marginTop: 4 }}>
+        {rows.map(([k, v]) => (
+          <div key={k} className="bk-between">
+            <span>{k}</span>
+            <span style={{ textAlign: "right", overflowWrap: "anywhere" }}>{v}</span>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 

@@ -3,8 +3,12 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { LOGO_URL } from '@/data/rooms';
 
-/** RP-4: pricesLink=false when room pages carry the prices (ROOM_PRICING_ENABLED) — the home price table is gone. */
-export default function Header({ showSelfBooking = false, pricesLink = true }: { showSelfBooking?: boolean; pricesLink?: boolean }) {
+/**
+ * RP-4: pricesLink=false when room pages carry the prices (ROOM_PRICING_ENABLED) — the home price table is gone.
+ * PTN-P: `partner` keeps a partner inside the partner area — the logo and menu never lead to the guest site
+ * ("login" = the login page, logo back to /partner; "in" = logged in, logo to the booking search).
+ */
+export default function Header({ showSelfBooking = false, pricesLink = true, partner }: { showSelfBooking?: boolean; pricesLink?: boolean; partner?: 'login' | 'in' }) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isNavOpen, setIsNavOpen] = useState(false);
 
@@ -39,7 +43,12 @@ export default function Header({ showSelfBooking = false, pricesLink = true }: {
   return (
     <header className={`site-header ${isScrolled ? 'scrolled' : ''}`} role="banner">
       <div className="container header-inner">
-        <Link href="/" className="logo" aria-label="Every Inn – Trang chủ" onClick={closeNav}>
+        <Link
+          href={partner === 'in' ? '/partner/dat-phong' : partner === 'login' ? '/partner' : '/'}
+          className="logo"
+          aria-label={partner ? 'Every Inn – Đặt phòng đối tác' : 'Every Inn – Trang chủ'}
+          onClick={closeNav}
+        >
           <img
             src={LOGO_URL}
             alt="Every Inn Logo"
@@ -51,11 +60,20 @@ export default function Header({ showSelfBooking = false, pricesLink = true }: {
         </Link>
 
         <nav id="nav-links" className={`nav-links ${isNavOpen ? 'is-open' : ''}`} aria-label="Menu chính">
-          {showSelfBooking && <Link href="/dat-phong" onClick={closeNav}>Đặt phòng</Link>}
-          <Link href="/#rooms" onClick={closeNav}>Hạng phòng</Link>
-          <Link href="/#location" onClick={closeNav}>Vị trí</Link>
-          {pricesLink && <Link href="/#pricing" onClick={closeNav}>Bảng giá</Link>}
-          {showSelfBooking && <Link href="/checkin" onClick={closeNav}>🔑 Tra cứu check-in</Link>}
+          {partner === 'in' ? (
+            <>
+              <Link href="/partner/dat-phong" onClick={closeNav}>Đặt phòng</Link>
+              <Link href="/partner/don" onClick={closeNav}>Đơn của tôi</Link>
+            </>
+          ) : partner ? null : (
+            <>
+              {showSelfBooking && <Link href="/dat-phong" onClick={closeNav}>Đặt phòng</Link>}
+              <Link href="/#rooms" onClick={closeNav}>Hạng phòng</Link>
+              <Link href="/#location" onClick={closeNav}>Vị trí</Link>
+              {pricesLink && <Link href="/#pricing" onClick={closeNav}>Bảng giá</Link>}
+              {showSelfBooking && <Link href="/checkin" onClick={closeNav}>🔑 Tra cứu check-in</Link>}
+            </>
+          )}
           <a
             href="https://www.instagram.com/everyinn.home/"
             target="_blank"

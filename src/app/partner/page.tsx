@@ -16,7 +16,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (pp.state === "ok") redirect(next);
   return (
     <>
-      <Header showSelfBooking={false} />
+      <Header showSelfBooking={false} partner="login" />
       <PartnerLogin next={next} expired={sp.expired === "1" || pp.state === "expired"} busy={pp.state === "down"} />
     </>
   );

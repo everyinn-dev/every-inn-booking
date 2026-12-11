@@ -17,7 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (pp.state !== "ok") redirect(loginRedirect(`/partner/dat-phong${queryString(await searchParams)}`, pp.state));
   return (
     <>
-      <Header showSelfBooking={false} />
+      <Header showSelfBooking={false} partner="in" />
       <PartnerBar name={pp.partner.name} sessionExpiresAt={pp.partner.sessionExpiresAt} incomeUrl={pp.incomeUrl} />
       <Suspense fallback={<main className="bk-page" />}>
         <SearchPage channel="partner" />

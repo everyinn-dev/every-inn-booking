@@ -16,7 +16,7 @@ export default async function Page() {
   if (pp.state !== "ok") redirect(loginRedirect("/partner/don", pp.state));
   return (
     <>
-      <Header showSelfBooking={false} />
+      <Header showSelfBooking={false} partner="in" />
       <PartnerBar name={pp.partner.name} sessionExpiresAt={pp.partner.sessionExpiresAt} incomeUrl={pp.incomeUrl} ordersLink={false} />
       <PartnerOrders />
     </>
