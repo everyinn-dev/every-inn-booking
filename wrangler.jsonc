@@ -57,9 +57,9 @@
 		// RP-4: room pages show each room's own price from Booking Core; the home price table is not rendered.
 		"ROOM_PRICING_ENABLED": "true",
 		// PTN-P: the private /partner channel (login, book, pay) — independent of WEB_BOOKING_ENABLED (guests)
-		"PARTNER_BOOKING_ENABLED": "false",
+		"PARTNER_BOOKING_ENABLED": "true",
 		// CI-2: /nhan-phong/<key> for EVERY booking (not only web / partner ones). Prod "false" until the owner approves.
-		"CHECKIN_LINK_ENABLED": "false",
+		"CHECKIN_LINK_ENABLED": "true",
 		// PTN-P: "Thu nhập ↗" link (Admin partner portal /partner/income)
 		"ADMIN_PUBLIC_URL": "https://everyinn-admin.hi-everyinn.workers.dev"
 	},
