@@ -101,6 +101,7 @@ function env(extra = {}) {
     ADMIN: recording(fakeAdmin, "admin"),
     WEB_BOOKING_ENABLED: "true",
     PARTNER_BOOKING_ENABLED: "true",
+    CHECKIN_LINK_ENABLED: "true",
     ADMIN_PUBLIC_URL: "https://admin.example.test",
     SEARCH_RL: limiter("SEARCH_RL"),
     HOLD_RL: limiter("HOLD_RL"),
@@ -279,6 +280,14 @@ describe("login / logout", () => {
     assert.equal(out.headers.origin, undefined);
     assert.equal(setCookies(res).filter((c) => /Max-Age=0/.test(c)).length, 2);
   });
+
+  it("logout with the partner channel off: cookies cleared, Admin not called", async () => {
+    setBffTestEnv(env({ PARTNER_BOOKING_ENABLED: "false" }));
+    const res = await pLogout.POST(req("POST", "/api/partner/logout", { body: {} }));
+    assert.equal(res.status, 200);
+    assert.equal(adminCalls().find((c) => c.path === "/api/partner/logout"), undefined);
+    assert.equal(setCookies(res).filter((c) => /Max-Age=0/.test(c)).length, 2);
+  });
 });
 
 describe("Request giá khác / guest form", () => {
@@ -327,7 +336,7 @@ describe("orders / check-in key", () => {
     assert.equal((await pOrders.GET(req("GET", "/api/partner/orders?bucket=all"))).status, 400);
   });
 
-  it("checkin key: 22-char key → agent-core with the client IP; malformed → 404; both flags off → 404; no prices", async () => {
+  it("checkin key: 22-char key → agent-core with the client IP; malformed → 404; link flag off → 404 even with both channels on; no prices", async () => {
     const res = await checkinKey.GET(req("GET", `/api/checkin-key/${KEY}`, { cookies: null }), { params: Promise.resolve({ key: KEY }) });
     assert.equal(res.status, 200);
     const sent = calls.find((c) => c.label === "agent");
@@ -338,7 +347,8 @@ describe("orders / check-in key", () => {
     const body = JSON.stringify(await res.json());
     assert.doesNotMatch(body, /commission|amountDue/);
     assert.equal((await checkinKey.GET(req("GET", "/api/checkin-key/short", { cookies: null }), { params: Promise.resolve({ key: "short" }) })).status, 404);
-    setBffTestEnv(env({ PARTNER_BOOKING_ENABLED: "false", WEB_BOOKING_ENABLED: "false" }));
+    // owner 2026-12-13: /nhan-phong has its own switch — the partner / guest channels do not open it
+    setBffTestEnv(env({ PARTNER_BOOKING_ENABLED: "true", WEB_BOOKING_ENABLED: "true", CHECKIN_LINK_ENABLED: "false" }));
     assert.equal((await checkinKey.GET(req("GET", `/api/checkin-key/${KEY}`, { cookies: null }), { params: Promise.resolve({ key: KEY }) })).status, 404);
   });
 
@@ -365,7 +375,7 @@ describe("orders / check-in key", () => {
     assert.equal((await send({ kind: "luggage", note: "x".repeat(201) })).status, 400);
     assert.equal((await send({ kind: "luggage" }, { origin: "https://evil.example" })).status, 403);
     assert.equal((await send({ kind: "luggage" }, { key: "short" })).status, 404);
-    setBffTestEnv(env({ PARTNER_BOOKING_ENABLED: "false", WEB_BOOKING_ENABLED: "false" }));
+    setBffTestEnv(env({ PARTNER_BOOKING_ENABLED: "true", WEB_BOOKING_ENABLED: "true", CHECKIN_LINK_ENABLED: "false" }));
     assert.equal((await send({ kind: "luggage" })).status, 404);
   });
 });

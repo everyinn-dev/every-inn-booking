@@ -11,7 +11,7 @@
  * Never logged: the JWT, the assertion, phones.
  */
 import { toVnLocalPhone } from "@/lib/phone";
-import { bffEnv, BffError, checkinLinkEnabled, clientIp, fail, ok, partnerBookingEnabled, rateLimit, strictSameOrigin, TOKEN_RE, webBookingEnabled, type BffEnv, type Limiter } from "../bff";
+import { bffEnv, BffError, checkinLinkEnabled, clientIp, fail, ok, partnerBookingEnabled, rateLimit, strictSameOrigin, TOKEN_RE, type BffEnv, type Limiter } from "../bff";
 
 export const PARTNER_COOKIE = "ei_partner";
 export const ASSERTION_COOKIE = "ei_partner_as";
@@ -291,11 +291,11 @@ export async function partnerRoute(req: Request, opts: RequirePartnerOpts, handl
 }
 
 /**
- * /nhan-phong/<key> is open while CHECKIN_LINK_ENABLED="true" (CI-2: every booking, e.g. all of dev) OR either booking
- * channel is on (prod: partners first, guests later).
+ * /nhan-phong/<key> is open only while CHECKIN_LINK_ENABLED="true" (owner 2026-12-13: its own switch, turned on with
+ * agent-core's CHECKIN_LINK_ENABLED once the real door codes are in — not implied by the partner / guest channels).
  */
 export async function checkinKeyEnabled(): Promise<boolean> {
-  return (await checkinLinkEnabled()) || (await webBookingEnabled()) || (await partnerBookingEnabled());
+  return checkinLinkEnabled();
 }
 
 /** `next` after login: only /partner/* paths of this site, never protocol-relative / encoded tricks. */
