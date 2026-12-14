@@ -3,7 +3,7 @@
   "info": {
     "title": "Every Inn agent-core — LandingApi (guest self-booking)",
     "version": "agent-landing-v1",
-    "description": "LSB-2. Named WorkerEntrypoint `LandingApi` of everyinn-agent-core, reachable only through the Service Binding of every-inn-booking (`x-ei-caller: landing-bff`). No staff identity: the guest's capability is the session token (32 bytes, base64url) — only its SHA-256 is stored. `x-ei-client-ip` carries the client IP (hashed with a server pepper before storage, used for anti-abuse limits). Every write runs through the session's Durable Object (one writer per session) and is audited in session_events. PTN-P partner identity: `x-ei-actor-role: partner`, `x-ei-actor-id: <int>` and `x-ei-partner-assertion: v1.<payload>.<sig>` (HMAC-SHA256 with PARTNER_ASSERTION_KEY, aud ei-core, TTL 120 s, pid = x-ei-actor-id). The verified payload is the identity (x-ei-actor-name is ignored). A missing / invalid assertion → 401 PARTNER_ASSERTION_INVALID (no detail; logged and audited without the token). Without the role header the call is a guest call exactly as before PTN-L. Audience is checked both ways: a partner session answers only to the same partner and a guest session never to a partner (404 SESSION_NOT_FOUND). Partners book and pay like guests (hold → guest info → bill → VietQR full amount → auto / owner confirm), acting as themselves toward Booking Core during their own requests (the assertion is forwarded); background work never acts as the partner. ≤ 5 live partner sessions per partner (429 PARTNER_SESSION_LIMIT), split dayuse stays (2–4 segments) allowed, no per-phone / per-IP guest limits. Optional branch: one `price-request` per session (status price_requested, no payment code while the owner decides, 20 min)."
+    "description": "LSB-2. Named WorkerEntrypoint `LandingApi` of everyinn-agent-core, reachable only through the Service Binding of every-inn-booking (`x-ei-caller: landing-bff`). No staff identity: the guest's capability is the session token (32 bytes, base64url) — only its SHA-256 is stored. `x-ei-client-ip` carries the client IP (hashed with a server pepper before storage, used for anti-abuse limits). Every write runs through the session's Durable Object (one writer per session) and is audited in session_events. PTN-P partner identity: `x-ei-actor-role: partner`, `x-ei-actor-id: <int>` and `x-ei-partner-assertion: v1.<payload>.<sig>` (HMAC-SHA256 with PARTNER_ASSERTION_KEY, aud ei-core, TTL 120 s, pid = x-ei-actor-id). The verified payload is the identity (x-ei-actor-name is ignored). A missing / invalid assertion → 401 PARTNER_ASSERTION_INVALID (no detail; logged and audited without the token). Without the role header the call is a guest call exactly as before PTN-L. Audience is checked both ways: a partner session answers only to the same partner and a guest session never to a partner (404 SESSION_NOT_FOUND). Partners book and pay like guests (hold → guest info → bill → VietQR full amount → auto / owner confirm), acting as themselves toward Booking Core during their own requests (the assertion is forwarded); background work never acts as the partner. ≤ 5 live partner sessions per partner (429 PARTNER_SESSION_LIMIT), split dayuse stays (2–4 segments) allowed, no per-phone / per-IP guest limits. Optional branch: `price-request` (status price_requested, no payment code while the owner decides, ≤ 20 min; rejected → back to awaiting_payment, may ask again)."
   },
   "servers": [
     {
@@ -674,7 +674,7 @@
         "x-callers": [
           "landing-bff"
         ],
-        "summary": "PTN-P \"Request giá khác\" (partner identity required, own session). Allowed once per session, only in awaiting_payment (guest info saved), with paid = 0 and no \"Tôi đã chuyển khoản\". The room is held 20 min (never past check-in), the payment code is hidden (payment = null) until the owner answers on Telegram: approve → awaiting_payment at the new price (hold +15 min); reject → cancelled; no answer → expired. Errors: 409 PRICE_CHANGED (expectedTotal ≠ amountDue), 409 VERSION_CONFLICT, 409 PRICE_REQUEST_NOT_ALLOWED (details.reason: state | already_requested | paid | claimed | split_stay), 422 PRICE_OUT_OF_RANGE (0 < price < amountDue), 422 GUEST_INFO_MISSING. A replay with the same Idempotency-Key answers 200 with the current view.",
+        "summary": "PTN-P \"Request giá khác\" (partner identity required, own session). One open request at a time, only in awaiting_payment (guest info saved), with paid = 0 and no \"Tôi đã chuyển khoản\"; after a rejection the partner may ask again, after an approval not. Any positive price (no cap vs amountDue), `note` = the reason, required. The room is held up to 20 min (never past check-in), the payment code is hidden (payment = null) until the owner answers on Telegram: approve → awaiting_payment at the new price (hold +15 min); reject with nothing paid → awaiting_payment on the same hold and clock at the system price (priceRequest.status rejected + reason, can.requestPrice true); reject after money arrived → cancelled; no answer → expired. Errors: 409 PRICE_CHANGED (expectedTotal ≠ amountDue), 409 VERSION_CONFLICT, 409 PRICE_REQUEST_NOT_ALLOWED (details.reason: state | already_requested | approved | paid | claimed | split_stay), 422 PRICE_OUT_OF_RANGE (price ≤ 0), 422 PRICE_REASON_REQUIRED, 422 GUEST_INFO_MISSING. A replay with the same Idempotency-Key answers 200 with the current view.",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -696,7 +696,8 @@
                 "required": [
                   "price",
                   "expectedVersion",
-                  "expectedTotal"
+                  "expectedTotal",
+                  "note"
                 ],
                 "properties": {
                   "price": {
@@ -705,7 +706,9 @@
                   },
                   "note": {
                     "type": "string",
-                    "maxLength": 200
+                    "maxLength": 200,
+                    "minLength": 2,
+                    "description": "The partner's reason (required)."
                   },
                   "expectedVersion": {
                     "type": "integer",

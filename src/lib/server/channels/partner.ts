@@ -327,16 +327,18 @@ export function idempotencyKeyOf(req: Request): string {
 const int = (v: unknown) => (typeof v === "number" && Number.isSafeInteger(v) ? v : null);
 
 /** "Request giá khác": 0 < price < expectedTotal (the total the partner saw), note ≤ 200, versions as integers. */
-export function parsePriceRequest(b: Record<string, unknown>): { price: number; note?: string; expectedVersion: number; expectedTotal: number } {
+export function parsePriceRequest(b: Record<string, unknown>): { price: number; note: string; expectedVersion: number; expectedTotal: number } {
   const price = int(b.price);
   const expectedVersion = int(b.expectedVersion);
   const expectedTotal = int(b.expectedTotal);
   if (expectedVersion === null || expectedVersion < 1 || expectedTotal === null || expectedTotal < 0) throw new BffError(400, "VALIDATION_FAILED", "Yêu cầu không hợp lệ, bạn tải lại trang nhé.");
-  if (price === null || price <= 0 || price >= expectedTotal) throw new BffError(422, "PRICE_OUT_OF_RANGE", "Giá đề xuất phải lớn hơn 0 và nhỏ hơn tổng đơn.", { field: "price" });
-  if (b.note !== undefined && b.note !== null && typeof b.note !== "string") throw new BffError(400, "VALIDATION_FAILED", "Ghi chú không hợp lệ.", { field: "note" });
+  // owner 14/12: any positive price (no cap vs the system total); the reason is required
+  if (price === null || price <= 0) throw new BffError(422, "PRICE_OUT_OF_RANGE", "Nhập giá đề xuất (lớn hơn 0).", { field: "price" });
+  if (b.note !== undefined && b.note !== null && typeof b.note !== "string") throw new BffError(400, "VALIDATION_FAILED", "Lý do không hợp lệ.", { field: "note" });
   const note = typeof b.note === "string" ? b.note.trim() : "";
-  if (note.length > 200) throw new BffError(400, "VALIDATION_FAILED", "Ghi chú tối đa 200 ký tự.", { field: "note" });
-  return { price, expectedVersion, expectedTotal, ...(note ? { note } : {}) };
+  if (note.length < 2) throw new BffError(422, "PRICE_REASON_REQUIRED", "Nhập lý do request giá để chủ duyệt.", { field: "note" });
+  if (note.length > 200) throw new BffError(400, "VALIDATION_FAILED", "Lý do tối đa 200 ký tự.", { field: "note" });
+  return { price, expectedVersion, expectedTotal, note };
 }
 
 /** Partner guest form → agent-core partner PATCH body. Name required; guest phone OR one social account required. */

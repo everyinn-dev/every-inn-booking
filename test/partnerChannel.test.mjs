@@ -14,7 +14,7 @@ import { setBffTestEnv } from "../src/lib/server/bff.ts";
 import { resetStorefrontCache } from "../src/lib/server/storefront.ts";
 import { mockAgentCore, mockBookingCore } from "../src/lib/server/devMock.ts";
 import { parsePartnerGuest, parsePriceRequest, safePartnerNext } from "../src/lib/server/channels/partner.ts";
-import { absoluteCheckinLink, awaitingConfirmAfterPaid, billRows, canContinue, heldPriceText, keepPartnerUi, orderAction, partnerScreen, paidFullText, paidInFull, parseSeenPrice, previewCommission, priceRequestError, priceRequestPlaceholder, priceRequestText, priceUpdatedText, sessionEndsLabel } from "../src/lib/booking/partnerView.ts";
+import { absoluteCheckinLink, awaitingConfirmAfterPaid, billRows, canContinue, heldPriceText, keepPartnerUi, orderAction, partnerScreen, rejectedPopupKey, paidFullText, paidInFull, parseSeenPrice, previewCommission, priceRequestError, priceRequestPlaceholder, priceRequestText, priceUpdatedText, sessionEndsLabel } from "../src/lib/booking/partnerView.ts";
 import robots from "../src/app/robots.ts";
 import * as guestAvailability from "../src/app/api/guest/availability/route.ts";
 import * as guestSessions from "../src/app/api/guest/sessions/route.ts";
@@ -293,7 +293,7 @@ describe("login / logout", () => {
 describe("Request giá khác / guest form", () => {
   const priceBody = { price: 450_000, note: "Khách quen", expectedVersion: 3, expectedTotal: 500_000 };
 
-  it("forwards the Idempotency-Key + expectedVersion/expectedTotal; missing key → 400; price ≥ total → 422", async () => {
+  it("forwards the Idempotency-Key + expectedVersion/expectedTotal; missing key → 400; any price > 0 (above the total too); reason required", async () => {
     const okRes = await pPrice.POST(req("POST", `/api/partner/sessions/${TOKEN}/price-request`, { body: priceBody, headers: { "idempotency-key": "ptn-abcdefgh12345678" } }), tctx());
     assert.equal(okRes.status, 201);
     const sent = calls.find((c) => c.label === "agent");
@@ -304,9 +304,13 @@ describe("Request giá khác / guest form", () => {
     const noKey = await pPrice.POST(req("POST", `/api/partner/sessions/${TOKEN}/price-request`, { body: priceBody }), tctx());
     assert.equal(noKey.status, 400);
     assert.equal((await noKey.json()).error.code, "IDEMPOTENCY_KEY_REQUIRED");
-    const high = await pPrice.POST(req("POST", `/api/partner/sessions/${TOKEN}/price-request`, { body: { ...priceBody, price: 500_000 }, headers: { "idempotency-key": "ptn-abcdefgh12345679" } }), tctx());
-    assert.equal(high.status, 422);
-    assert.equal((await high.json()).error.code, "PRICE_OUT_OF_RANGE");
+    const high = await pPrice.POST(req("POST", `/api/partner/sessions/${TOKEN}/price-request`, { body: { ...priceBody, price: 550_000 }, headers: { "idempotency-key": "ptn-abcdefgh12345679" } }), tctx());
+    assert.equal(high.status, 201);
+    const zero = await pPrice.POST(req("POST", `/api/partner/sessions/${TOKEN}/price-request`, { body: { ...priceBody, price: 0 }, headers: { "idempotency-key": "ptn-abcdefgh12345677" } }), tctx());
+    assert.equal((await zero.json()).error.code, "PRICE_OUT_OF_RANGE");
+    const noReason = await pPrice.POST(req("POST", `/api/partner/sessions/${TOKEN}/price-request`, { body: { ...priceBody, note: " " }, headers: { "idempotency-key": "ptn-abcdefgh12345676" } }), tctx());
+    assert.equal(noReason.status, 422);
+    assert.equal((await noReason.json()).error.code, "PRICE_REASON_REQUIRED");
   });
 
   it("agent-core 409 PRICE_CHANGED passes through", async () => {
@@ -320,7 +324,8 @@ describe("Request giá khác / guest form", () => {
     assert.throws(() => parsePriceRequest({ price: 1, expectedVersion: 0, expectedTotal: 10 }), { status: 400 });
     assert.throws(() => parsePriceRequest({ price: 0, expectedVersion: 1, expectedTotal: 10 }), { code: "PRICE_OUT_OF_RANGE" });
     assert.throws(() => parsePriceRequest({ price: 5, note: "x".repeat(201), expectedVersion: 1, expectedTotal: 10 }));
-    assert.deepEqual(parsePriceRequest({ price: 5, expectedVersion: 1, expectedTotal: 10 }), { price: 5, expectedVersion: 1, expectedTotal: 10 });
+    assert.throws(() => parsePriceRequest({ price: 5, expectedVersion: 1, expectedTotal: 10 }), { code: "PRICE_REASON_REQUIRED" });
+    assert.deepEqual(parsePriceRequest({ price: 50, note: " khách quen ", expectedVersion: 1, expectedTotal: 10 }), { price: 50, note: "khách quen", expectedVersion: 1, expectedTotal: 10 });
     assert.throws(() => parsePartnerGuest({ guestName: "An", guestPhone: "0906123456", promoCode: "X" }), { code: "NOT_ALLOWED_FOR_PARTNER" });
     assert.throws(() => parsePartnerGuest({ guestName: "A", guestPhone: "0906123456" }), { code: "VALIDATION_FAILED" });
     assert.throws(() => parsePartnerGuest({ guestName: "Nguyễn An" }), { code: "GUEST_CONTACT_REQUIRED" });
@@ -490,13 +495,13 @@ describe("bill helpers", () => {
     for (const bad of [undefined, "", "0", "-5", "1e6", "abc", "12345678901"]) assert.equal(parseSeenPrice(bad), null, String(bad));
   });
 
-  it("price request input: placeholder below the total, inline errors", () => {
+  it("price request input: placeholder, inline errors (no min / max, only > 0)", () => {
     assert.equal(priceRequestPlaceholder(484_000), "Vd 435.000");
-    assert.equal(priceRequestPlaceholder(500), "Nhập giá thấp hơn 500đ");
+    assert.equal(priceRequestPlaceholder(500), "Nhập giá đề xuất");
     assert.equal(priceRequestError(0, 484_000, false), null);
     assert.equal(priceRequestError(0, 484_000, true), "Giá phải lớn hơn 0đ");
-    assert.equal(priceRequestError(484_000, 484_000, true), "Giá phải nhỏ hơn 484.000đ");
-    assert.equal(priceRequestError(500_000, 484_000, true), "Giá phải nhỏ hơn 484.000đ");
+    assert.equal(priceRequestError(484_000, 484_000, true), null);
+    assert.equal(priceRequestError(500_000, 484_000, true), null);
     assert.equal(priceRequestError(400_000, 484_000, true), null);
   });
 
@@ -553,6 +558,16 @@ describe("PTN-P partner screens: one destination per state", () => {
     assert.equal(partnerScreen(ses("expired", { priceRequest: { status: "expired" } }), off), "price_ended");
     assert.equal(partnerScreen(ses("cancelled"), off), "ended");
     assert.equal(keepPartnerUi("awaiting_payment", "cancelled"), false);
+  });
+  it("❌ with nothing paid → back to awaiting_payment: the reason pops up once, then the guest + bill step", () => {
+    const rejected = ses("awaiting_payment", { priceRequest: { status: "rejected", reason: "Giá đề xuất quá thấp", expiresAt: "2026-12-14T10:20:00.000Z" } });
+    assert.equal(keepPartnerUi("price_requested", "awaiting_payment"), false);
+    const key = rejectedPopupKey("tok_abcdefghijklmnop", rejected);
+    assert.match(key, /^bk-pr-rejected:tok_abcdefgh:/);
+    assert.equal(partnerScreen(rejected, { editing: true, asking: false }), "form"); // popup open = form behind it
+    assert.equal(rejectedPopupKey("t", ses("price_requested", { priceRequest: { status: "pending" } })), null);
+    assert.equal(rejectedPopupKey("t", ses("cancelled", { priceRequest: { status: "rejected" } })), null); // refund path ends
+    assert.equal(partnerScreen(ses("cancelled", { priceRequest: { status: "rejected" } }), off), "price_ended");
   });
   it("money in full beats everything; claimed / confirmed have their screens", () => {
     assert.equal(partnerScreen(ses("awaiting_payment", { paidAmount: 400000 }), { editing: true, asking: true }), "paid_waiting");

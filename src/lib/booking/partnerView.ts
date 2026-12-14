@@ -91,6 +91,12 @@ export function partnerScreen(s: Pick<SessionView, "status" | "amountDue" | "pai
  * the owner answered (price_requested → awaiting_payment at the new price), money arrived, the hold ended — starts
  * from that state's own screen.
  */
+/** sessionStorage key of the "chủ không duyệt giá" popup for the latest rejected request (null when none to show). */
+export function rejectedPopupKey(token: string, s: Pick<SessionView, "status" | "priceRequest"> | null): string | null {
+  const pr = s?.priceRequest;
+  return s && s.status === "awaiting_payment" && pr?.status === "rejected" ? `bk-pr-rejected:${token.slice(0, 12)}:${pr.expiresAt}` : null;
+}
+
 export const keepPartnerUi = (prev: string | undefined, next: string | undefined) => prev !== "price_requested" && (next === "holding" || next === "awaiting_payment");
 
 /** "Home đã nhận đủ 10.000đ — đang chờ xác nhận đơn" */
@@ -167,17 +173,16 @@ export function parseSeenPrice(v: string | string[] | null | undefined): number 
 
 // ── "Request giá khác" input ───────────────────────────────────────────────────────────────────
 
-/** An example below the system total (90 %, rounded down to 1 000đ), else a plain instruction. */
+/** An example (90 % of the system total, rounded down to 1 000đ), else a plain instruction. Any price may be asked. */
 export function priceRequestPlaceholder(total: number): string {
   const ex = Math.floor((total * 0.9) / 1000) * 1000;
-  return ex > 0 && ex < total ? `Vd ${vnd(ex).replace(/đ$/, "")}` : `Nhập giá thấp hơn ${vnd(total)}`;
+  return ex > 0 ? `Vd ${vnd(ex).replace(/đ$/, "")}` : "Nhập giá đề xuất";
 }
 
-/** Inline error for a typed price (null while empty or valid). */
-export function priceRequestError(price: number, total: number, typed: boolean): string | null {
+/** Inline error for a typed price (null while empty or valid). Owner 14/12: no min / max, only > 0. */
+export function priceRequestError(price: number, _total: number, typed: boolean): string | null {
   if (!typed) return null;
   if (price <= 0) return "Giá phải lớn hơn 0đ";
-  if (price >= total) return `Giá phải nhỏ hơn ${vnd(total)}`;
   return null;
 }
 
@@ -203,7 +208,7 @@ export function priceRequestText(pr: PriceRequestView): { title: string; detail:
     case "approved":
       return { title: `Chủ đã duyệt giá ${vnd(pr.proposedPrice)}`, detail: "Bill đã cập nhật giá cuối — bạn thanh toán để chốt phòng.", tone: "success" };
     case "rejected":
-      return { title: "Chủ không duyệt giá đề xuất", detail: pr.reason?.trim() ? `Lý do: ${pr.reason.trim()}` : "Đơn đã huỷ và phòng đã được trả lại.", tone: "danger" };
+      return { title: `Chủ không duyệt giá ${vnd(pr.proposedPrice)}`, detail: pr.reason?.trim() ? `Lý do: ${pr.reason.trim()}` : "Chủ chưa ghi lý do.", tone: "danger" };
     case "expired":
       return { title: "Chủ chưa phản hồi kịp", detail: "Hết 20 phút chờ duyệt nên phòng đã được trả lại.", tone: "muted" };
     case "cancelled":

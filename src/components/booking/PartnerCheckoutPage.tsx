@@ -8,7 +8,7 @@
  * Paid in full but not yet confirmed (owner's ✅ pending) → no pay button / QR / transfer code, a calm "Home đã nhận đủ".
  * `seenPrice` (`?gia=`) = the total shown on the search page; a different held total shows "Giá đã cập nhật …".
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { dayOf, mmss, stayLabel, timeOf, vnd } from "@/shared/booking-kit/format";
@@ -16,7 +16,7 @@ import { useLongPoll, useServerCountdown } from "@/shared/booking-kit/live";
 import { LIVE_STATUSES, type SessionView } from "@/shared/booking-kit/types";
 import { copyText, roomMedia } from "@/lib/booking/client";
 import { formatVnPhone, toVnLocalPhone } from "@/lib/phone";
-import { absoluteCheckinLink, awaitingConfirmAfterPaid, billRows, bpsLabel, heldPriceText, keepPartnerUi, paidFullText, partnerScreen, previewCommission, priceRequestError, priceRequestPlaceholder, priceRequestText } from "@/lib/booking/partnerView";
+import { absoluteCheckinLink, awaitingConfirmAfterPaid, billRows, bpsLabel, heldPriceText, keepPartnerUi, paidFullText, partnerScreen, rejectedPopupKey, previewCommission, priceRequestError, priceRequestPlaceholder, priceRequestText } from "@/lib/booking/partnerView";
 import { newActionKey, partnerChannel as ch } from "@/features/booking/channels/partner";
 import { PREMIER_ROOMS } from "@/data/premierRooms";
 import { Ended, PaymentPanel, useToast, Waiting } from "./CheckoutPage";
@@ -24,6 +24,7 @@ import { Ended, PaymentPanel, useToast, Waiting } from "./CheckoutPage";
 type Say = (t: string) => void;
 const roomNumberOf = (s: SessionView) => PREMIER_ROOMS.find((r) => r.id === s.room.id)?.roomNumber ?? (s.room.id.split("-").pop() ?? s.room.id).toUpperCase();
 const sessionUrl = (token: string) => `${ch.apiBase}/sessions/${token}`;
+const noSubscribe = () => () => {};
 
 export default function PartnerCheckoutPage({ token, initial, seenPrice = null }: { token: string; initial: SessionView | null; seenPrice?: number | null }) {
   const [toast, say] = useToast();
@@ -69,6 +70,26 @@ export default function PartnerCheckoutPage({ token, initial, seenPrice = null }
     }
   }, [status]);
 
+  // ❌ from the owner: the reason pops up once (per request), then the guest + bill step is back (same hold, same clock)
+  const rejectKey = rejectedPopupKey(token, live.data ?? null);
+  const storedSeen = useSyncExternalStore(
+    noSubscribe,
+    () => (rejectKey ? window.sessionStorage.getItem(rejectKey) : null),
+    () => null,
+  );
+  const [ackedKey, setAckedKey] = useState<string | null>(null);
+  const showReject = !!rejectKey && storedSeen !== "1" && ackedKey !== rejectKey;
+  const ackReject = () => {
+    if (!rejectKey) return;
+    try {
+      window.sessionStorage.setItem(rejectKey, "1");
+    } catch {
+      /* private mode: the in-memory flag is enough */
+    }
+    setAckedKey(rejectKey);
+    setEditing(true);
+  };
+
   // the long-poll cannot tell "logged out" from "offline": ask /me once (a 401 there goes to the login page)
   useEffect(() => {
     if (live.online) return;
@@ -101,7 +122,7 @@ export default function PartnerCheckoutPage({ token, initial, seenPrice = null }
   const paidFull = awaitingConfirmAfterPaid(s);
   const pr = s.priceRequest ?? null;
   // one step for "guest + bill" (pay, request a price, drop the room), one for paying (QR + bill + guest, ← back)
-  const screen = partnerScreen(s, { editing, asking });
+  const screen = partnerScreen(s, { editing: editing || showReject, asking });
   const onForm = screen === "form";
   const step = onForm ? 1 : isLive ? 2 : 3;
   const media = roomMedia(roomNumberOf(s));
@@ -287,6 +308,23 @@ export default function PartnerCheckoutPage({ token, initial, seenPrice = null }
           </div>
         </>
       ) : null}
+      {showReject && pr ? (
+        <>
+          <div className="bk-scrim" />
+          <div className="bk-sheet" role="alertdialog" aria-modal="true" aria-labelledby="bk-reject-title">
+            <h3 id="bk-reject-title">Chủ không duyệt giá {vnd(pr.proposedPrice)}</h3>
+            <p className="bk-sub">{pr.reason?.trim() ? `Lý do: ${pr.reason.trim()}` : "Chủ chưa ghi lý do."}</p>
+            <p className="bk-small bk-muted" style={{ marginTop: 8 }}>
+              Phòng vẫn đang được giữ (còn {mmss(left)}). Bạn có thể sửa thông tin khách, gửi lại giá khác, thanh toán giá hệ thống {vnd(s.amountDue)} hoặc bỏ phòng.
+            </p>
+            <div style={{ marginTop: 16 }}>
+              <button type="button" className="bk-btn bk-btn-primary bk-btn-block" onClick={ackReject} autoFocus>
+                Đã hiểu — quay lại bill
+              </button>
+            </div>
+          </div>
+        </>
+      ) : null}
       {toast ? (
         <div className="bk-toast" role="status">
           {toast}
@@ -439,7 +477,10 @@ function GuestBillStep({
   };
 
   return (
-    <form className="bk-card" onSubmit={pay} noValidate>
+    <div className="bk-card">
+      {/* the guest fields are their own form: the price form below is a sibling, never nested (a nested submit
+          bubbled to "Thanh toán" in React) */}
+      <form id="bk-guest-form" onSubmit={pay} noValidate>
       <h1 className="bk-title" style={{ marginTop: 0 }}>
         Thông tin khách & bill
       </h1>
@@ -478,6 +519,7 @@ function GuestBillStep({
         <span className="bk-field-label">Ghi chú cho Home</span>
         <input className="bk-input" value={d.note} onChange={set("note")} placeholder="Vd: khách cần thêm khăn" maxLength={300} />
       </label>
+      </form>
 
       <hr className="bk-hr" />
       {pr ? <PriceBanner session={s} /> : null}
@@ -494,7 +536,7 @@ function GuestBillStep({
         <PriceRequestForm token={token} session={s} onDone={(n) => (n ? onSaved(n) : void onStale(), setAsking(false))} onStale={onStale} onClose={() => setAsking(false)} say={say} />
       ) : (
         <div style={{ display: "grid", gap: 8, marginTop: 16 }}>
-          <button type="submit" className="bk-btn bk-btn-primary bk-btn-block" disabled={!!busy}>
+          <button type="submit" form="bk-guest-form" className="bk-btn bk-btn-primary bk-btn-block" disabled={!!busy}>
             {busy === "pay" ? "Đang lưu…" : `Thanh toán ${vnd(s.remaining || s.amountDue)}`}
           </button>
           {canAskPrice ? (
@@ -509,7 +551,7 @@ function GuestBillStep({
           ) : null}
         </div>
       )}
-    </form>
+    </div>
   );
 }
 
@@ -554,21 +596,22 @@ function PriceRequestForm({ token, session: s, onDone, onStale, onClose, say }: 
   const price = digits(raw);
   const bps = s.commission?.bps ?? 1000;
   const total = s.amountDue;
-  const valid = price > 0 && price < total;
+  const reasonOk = note.trim().length >= 2;
+  const valid = price > 0 && reasonOk;
   const inlineError = priceRequestError(price, total, raw.replace(/\D/g, "").length > 0);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
     if (!valid) {
-      setError(`Giá đề xuất phải lớn hơn 0 và nhỏ hơn tổng đơn ${vnd(total)}.`);
+      setError(price > 0 ? "Nhập lý do để chủ duyệt." : "Nhập giá đề xuất.");
       return;
     }
     const sig = `${price}|${note.trim()}|${s.version}`;
     if (!action.current || action.current.sig !== sig) action.current = { key: newActionKey(), sig };
     setBusy(true);
     setError(null);
-    const r = await ch.api<{ session: SessionView }>("POST", `${sessionUrl(token)}/price-request`, { price, ...(note.trim() ? { note: note.trim() } : {}), expectedVersion: s.version, expectedTotal: total }, { "Idempotency-Key": action.current.key });
+    const r = await ch.api<{ session: SessionView }>("POST", `${sessionUrl(token)}/price-request`, { price, note: note.trim(), expectedVersion: s.version, expectedTotal: total }, { "Idempotency-Key": action.current.key });
     setBusy(false);
     if (r.ok) {
       action.current = null;
@@ -582,7 +625,7 @@ function PriceRequestForm({ token, session: s, onDone, onStale, onClose, say }: 
       return;
     }
     action.current = null;
-    if (code === "PRICE_OUT_OF_RANGE") return setError(r.error!.message);
+    if (code === "PRICE_OUT_OF_RANGE" || code === "PRICE_REASON_REQUIRED") return setError(r.error!.message);
     if (code === "PRICE_CHANGED" || code === "VERSION_CONFLICT") {
       say("Bill vừa thay đổi — kiểm tra lại giá rồi gửi lại nhé.");
       await onStale();
@@ -598,14 +641,14 @@ function PriceRequestForm({ token, session: s, onDone, onStale, onClose, say }: 
   return (
     <form className="bk-note" style={{ marginTop: 16 }} onSubmit={submit} noValidate aria-label="Request giá khác">
       <div className="bk-strong">Request giá khác</div>
-      <p className="bk-small bk-muted">Chủ duyệt trên Telegram trong 20 phút. Trong lúc chờ chưa có mã thanh toán; mỗi đơn chỉ gửi 1 lần.</p>
+      <p className="bk-small bk-muted">Chủ duyệt trên Telegram (tối đa 20 phút, đồng hồ giữ phòng vẫn chạy). Trong lúc chờ chưa có mã thanh toán.</p>
       <label className="bk-field">
-        <span className="bk-field-label">Giá bán khách mới (nhỏ hơn {vnd(total)})</span>
+        <span className="bk-field-label">Giá bán khách mới (giá hệ thống {vnd(total)})</span>
         <input className="bk-input" inputMode="numeric" value={price ? price.toLocaleString("vi-VN").replace(/,/g, ".") : ""} onChange={(e) => setRaw(e.target.value)} placeholder={priceRequestPlaceholder(total)} aria-invalid={!!(error || inlineError)} />
         {inlineError ? <p className="bk-error-text">{inlineError}</p> : null}
       </label>
       <p className="bk-small" aria-live="polite">
-        {valid ? (
+        {price > 0 ? (
           <>
             Hoa hồng mới ≈ <b>{vnd(previewCommission(price, bps))}</b> ({bpsLabel(bps)} của {vnd(price)})
           </>
@@ -614,8 +657,10 @@ function PriceRequestForm({ token, session: s, onDone, onStale, onClose, say }: 
         )}
       </p>
       <label className="bk-field">
-        <span className="bk-field-label">Ghi chú cho chủ (không bắt buộc)</span>
-        <input className="bk-input" value={note} onChange={(e) => setNote(e.target.value.slice(0, 200))} maxLength={200} placeholder="Vd: khách quen, ở 3 đêm" />
+        <span className="bk-field-label">
+          Lý do <span style={{ color: "var(--bk-danger)" }}>*</span>
+        </span>
+        <input className="bk-input" value={note} onChange={(e) => setNote(e.target.value.slice(0, 200))} maxLength={200} placeholder="Vd: khách quen, ở 3 đêm" aria-invalid={!!error && !reasonOk} />
       </label>
       {error && !inlineError ? <p className="bk-error-text">{error}</p> : null}
       <div className="bk-row" style={{ marginTop: 12 }}>
@@ -635,8 +680,8 @@ function PriceWaiting({ session: s, onCancel }: { session: SessionView; onCancel
   const left = useServerCountdown(pr?.expiresAt ?? s.expiresAt, s.serverNow);
   return (
     <div className="bk-card bk-wait" aria-live="polite">
-      <div className="bk-pulse" aria-hidden />
-      <h1 className="bk-title">Đang chờ chủ duyệt giá</h1>
+      <div className="bk-spinner" role="progressbar" aria-label="Đang chờ phản hồi" />
+      <h1 className="bk-title">Đang chờ chủ phản hồi giá</h1>
       {pr ? (
         <div className="bk-amounts" style={{ width: "100%" }}>
           <div className="bk-between">
@@ -654,7 +699,7 @@ function PriceWaiting({ session: s, onCancel }: { session: SessionView; onCancel
         </div>
       ) : null}
       <p className="bk-sub">
-        Còn <b>{mmss(left)}</b> — chủ ✅ thì bill đổi sang giá cuối và hiện mã thanh toán; chủ ❌ hoặc hết giờ thì đơn huỷ, phòng được trả lại.
+        Giữ phòng còn <b>{mmss(left)}</b> — chủ ✅ thì bill đổi sang giá mới và hiện mã thanh toán; chủ ❌ thì bạn xem lý do rồi quay lại bill để sửa, gửi lại hoặc thanh toán giá hệ thống. Hết giờ thì phòng được trả lại.
       </p>
       <p className="bk-small bk-muted">Chưa có mã thanh toán trong lúc chờ duyệt — đừng chuyển khoản.</p>
       {s.can.cancel ? (
