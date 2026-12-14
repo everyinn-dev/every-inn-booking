@@ -16,7 +16,7 @@ import { useLongPoll, useServerCountdown } from "@/shared/booking-kit/live";
 import { LIVE_STATUSES, type SessionView } from "@/shared/booking-kit/types";
 import { copyText, roomMedia } from "@/lib/booking/client";
 import { formatVnPhone, toVnLocalPhone } from "@/lib/phone";
-import { absoluteCheckinLink, awaitingConfirmAfterPaid, billRows, bpsLabel, heldPriceText, paidFullText, previewCommission, priceRequestError, priceRequestPlaceholder, priceRequestText } from "@/lib/booking/partnerView";
+import { absoluteCheckinLink, awaitingConfirmAfterPaid, billRows, bpsLabel, heldPriceText, keepPartnerUi, paidFullText, partnerScreen, previewCommission, priceRequestError, priceRequestPlaceholder, priceRequestText } from "@/lib/booking/partnerView";
 import { newActionKey, partnerChannel as ch } from "@/features/booking/channels/partner";
 import { PREMIER_ROOMS } from "@/data/premierRooms";
 import { Ended, PaymentPanel, useToast, Waiting } from "./CheckoutPage";
@@ -57,6 +57,18 @@ export default function PartnerCheckoutPage({ token, initial, seenPrice = null }
   }, [live.online, liveNow]);
   const offline = offlineSeen && !live.online && liveNow;
 
+  // a status change that is not the partner's own save closes the edit view / price form (keepPartnerUi)
+  const status = live.data?.status;
+  const prevStatus = useRef(status);
+  useEffect(() => {
+    const prev = prevStatus.current;
+    prevStatus.current = status;
+    if (prev !== status && !keepPartnerUi(prev, status)) {
+      setEditing(false);
+      setAsking(false);
+    }
+  }, [status]);
+
   // the long-poll cannot tell "logged out" from "offline": ask /me once (a 401 there goes to the login page)
   useEffect(() => {
     if (live.online) return;
@@ -89,7 +101,8 @@ export default function PartnerCheckoutPage({ token, initial, seenPrice = null }
   const paidFull = awaitingConfirmAfterPaid(s);
   const pr = s.priceRequest ?? null;
   // one step for "guest + bill" (pay, request a price, drop the room), one for paying (QR + bill + guest, ← back)
-  const onForm = s.status === "holding" || (s.status === "awaiting_payment" && editing && s.can.editGuest);
+  const screen = partnerScreen(s, { editing, asking });
+  const onForm = screen === "form";
   const step = onForm ? 1 : isLive ? 2 : 3;
   const media = roomMedia(roomNumberOf(s));
   const cancel = async (thenSearch = false) => {
@@ -103,7 +116,7 @@ export default function PartnerCheckoutPage({ token, initial, seenPrice = null }
   const update = (n: SessionView) => live.setData(n);
 
   let main: React.ReactNode;
-  if (paidFull) {
+  if (screen === "paid_waiting") {
     main = <PaidWaiting session={s} />;
   } else if (onForm) {
     main = (
@@ -113,14 +126,15 @@ export default function PartnerCheckoutPage({ token, initial, seenPrice = null }
         left={left}
         asking={asking}
         setAsking={setAsking}
-        onPay={(n) => (update(n), setEditing(false))}
+        setEditing={setEditing}
+        onPay={(n) => (update(n), setEditing(false), setAsking(false))}
         onSaved={update}
         onStale={refresh}
         onDrop={() => setSheet(true)}
         say={say}
       />
     );
-  } else if (s.status === "underpaid" || s.status === "awaiting_payment") {
+  } else if (screen === "pay") {
     main = (
       <>
         <PaymentPanel token={token} session={s} onUpdate={update} say={say} onEdit={() => setEditing(true)} channel="partner" editLabel="← Sửa thông tin khách / bill" />
@@ -132,13 +146,13 @@ export default function PartnerCheckoutPage({ token, initial, seenPrice = null }
         </div>
       </>
     );
-  } else if (s.status === "price_requested") {
+  } else if (screen === "price_waiting") {
     main = <PriceWaiting session={s} onCancel={() => setSheet(true)} />;
-  } else if (s.status === "payment_claimed" || s.status === "confirming" || s.status === "late_payment") {
+  } else if (screen === "waiting") {
     main = <Waiting session={s} />;
-  } else if (s.status === "confirmed") {
+  } else if (screen === "done") {
     main = <Done session={s} say={say} onRefresh={refresh} />;
-  } else if (pr && (pr.status === "rejected" || pr.status === "expired")) {
+  } else if (screen === "price_ended") {
     main = <PriceEnded session={s} />;
   } else {
     main = <Ended session={s} channel="partner" />;
@@ -346,6 +360,7 @@ function GuestBillStep({
   left,
   asking,
   setAsking,
+  setEditing,
   onPay,
   onSaved,
   onStale,
@@ -357,6 +372,7 @@ function GuestBillStep({
   left: number;
   asking: boolean;
   setAsking: (v: boolean) => void;
+  setEditing: (v: boolean) => void;
   onPay: (s: SessionView) => void;
   onSaved: (s: SessionView) => void;
   onStale: () => Promise<void>;
@@ -415,9 +431,11 @@ function GuestBillStep({
     const n = await save();
     setBusy(null);
     if (!n) return;
-    if (n !== s) onSaved(n);
+    // the save moves holding → awaiting_payment: stay on this step (editing) with the price form open, not the QR
+    setEditing(true);
     if (n.can.requestPrice) setAsking(true);
     else say("Đơn này không request giá được nữa.");
+    if (n !== s) onSaved(n);
   };
 
   return (

@@ -62,6 +62,37 @@ export function paidInFull(s: Pick<SessionView, "amountDue" | "paidAmount"> & { 
 /** Waiting for the owner's confirm after the full amount arrived (no pay button / QR / transfer code any more). */
 export const awaitingConfirmAfterPaid = (s: Pick<SessionView, "amountDue" | "paidAmount" | "status" | "can">) => PAY_STATUSES.has(s.status) && paidInFull(s);
 
+/**
+ * PTN-P one screen per session state, so every button has one destination:
+ *   holding                              → "form"  (guest + bill: Thanh toán | Request giá khác | Bỏ phòng)
+ *   awaiting_payment + editing/asking    → "form"  (back from paying, or the price form is open)
+ *   awaiting_payment / underpaid         → "pay"   (QR + "Tôi đã chuyển khoản" + "← Sửa thông tin khách / bill")
+ *   price_requested                      → "price_waiting" (manager ✅/❌ on Telegram, only "Huỷ")
+ *   payment_claimed / confirming / late  → "waiting";  confirmed → "done";  price rejected / expired → "price_ended"
+ * Paid in full beats everything ("paid_waiting": no QR / form any more).
+ */
+export type PartnerScreen = "paid_waiting" | "form" | "pay" | "price_waiting" | "waiting" | "done" | "price_ended" | "ended";
+export function partnerScreen(s: Pick<SessionView, "status" | "amountDue" | "paidAmount" | "can" | "priceRequest">, ui: { editing: boolean; asking: boolean }): PartnerScreen {
+  if (awaitingConfirmAfterPaid(s)) return "paid_waiting";
+  if (s.status === "holding") return "form";
+  if (s.status === "awaiting_payment" && s.can.editGuest && (ui.editing || ui.asking)) return "form";
+  if (s.status === "awaiting_payment" || s.status === "underpaid") return "pay";
+  if (s.status === "price_requested") return "price_waiting";
+  if (s.status === "payment_claimed" || s.status === "confirming" || s.status === "late_payment") return "waiting";
+  if (s.status === "confirmed") return "done";
+  const pr = s.priceRequest;
+  if (pr && (pr.status === "rejected" || pr.status === "expired")) return "price_ended";
+  return "ended";
+}
+
+/**
+ * Keep the "editing / price form open" flags across a status change? Only for the partner's own save
+ * (holding → awaiting_payment, or a guest edit that stays awaiting_payment). Anything else — the request was sent,
+ * the owner answered (price_requested → awaiting_payment at the new price), money arrived, the hold ended — starts
+ * from that state's own screen.
+ */
+export const keepPartnerUi = (prev: string | undefined, next: string | undefined) => prev !== "price_requested" && (next === "holding" || next === "awaiting_payment");
+
 /** "Home đã nhận đủ 10.000đ — đang chờ xác nhận đơn" */
 export const paidFullText = (paid: number) => `Home đã nhận đủ ${vnd(paid)} — đang chờ xác nhận đơn`;
 

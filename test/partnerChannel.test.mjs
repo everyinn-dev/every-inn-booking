@@ -14,7 +14,7 @@ import { setBffTestEnv } from "../src/lib/server/bff.ts";
 import { resetStorefrontCache } from "../src/lib/server/storefront.ts";
 import { mockAgentCore, mockBookingCore } from "../src/lib/server/devMock.ts";
 import { parsePartnerGuest, parsePriceRequest, safePartnerNext } from "../src/lib/server/channels/partner.ts";
-import { absoluteCheckinLink, awaitingConfirmAfterPaid, billRows, canContinue, heldPriceText, orderAction, paidFullText, paidInFull, parseSeenPrice, previewCommission, priceRequestError, priceRequestPlaceholder, priceRequestText, priceUpdatedText, sessionEndsLabel } from "../src/lib/booking/partnerView.ts";
+import { absoluteCheckinLink, awaitingConfirmAfterPaid, billRows, canContinue, heldPriceText, keepPartnerUi, orderAction, partnerScreen, paidFullText, paidInFull, parseSeenPrice, previewCommission, priceRequestError, priceRequestPlaceholder, priceRequestText, priceUpdatedText, sessionEndsLabel } from "../src/lib/booking/partnerView.ts";
 import robots from "../src/app/robots.ts";
 import * as guestAvailability from "../src/app/api/guest/availability/route.ts";
 import * as guestSessions from "../src/app/api/guest/sessions/route.ts";
@@ -520,5 +520,43 @@ describe("bill helpers", () => {
     assert.equal(absoluteCheckinLink(ORIGIN, `/nhan-phong/${KEY}`), `${ORIGIN}/nhan-phong/${KEY}`);
     assert.equal(absoluteCheckinLink(ORIGIN, "https://evil.example/x"), null);
     assert.equal(absoluteCheckinLink(ORIGIN, null), null);
+  });
+});
+
+describe("PTN-P partner screens: one destination per state", () => {
+  const can = (o = {}) => ({ editGuest: false, claimPaid: false, cancel: false, requestPrice: false, ...o });
+  const ses = (status, o = {}) => ({ status, amountDue: 400000, paidAmount: 0, priceRequest: null, can: can(status === "awaiting_payment" ? { editGuest: true, claimPaid: true, cancel: true, requestPrice: true } : {}), ...o });
+  const off = { editing: false, asking: false };
+
+  it("holding is always the guest + bill form", () => {
+    assert.equal(partnerScreen(ses("holding"), off), "form");
+  });
+  it("Request giá khác from holding: the save moves it to awaiting_payment but the form stays open (was: jumped to QR)", () => {
+    assert.equal(keepPartnerUi("holding", "awaiting_payment"), true);
+    assert.equal(partnerScreen(ses("awaiting_payment"), { editing: true, asking: true }), "form");
+    assert.equal(partnerScreen(ses("awaiting_payment"), { editing: true, asking: false }), "form", "closing the price form stays on step 1");
+  });
+  it("awaiting_payment without edit is the payment step; underpaid too", () => {
+    assert.equal(partnerScreen(ses("awaiting_payment"), off), "pay");
+    assert.equal(partnerScreen(ses("underpaid", { paidAmount: 100000 }), { editing: true, asking: true }), "pay");
+  });
+  it("editing is refused when agent-core says the guest can no longer be edited", () => {
+    assert.equal(partnerScreen(ses("awaiting_payment", { can: can({ editGuest: false }) }), { editing: true, asking: true }), "pay");
+  });
+  it("request sent → waiting for the owner; approved → back to paying at the new price, flags reset", () => {
+    assert.equal(partnerScreen(ses("price_requested"), { editing: true, asking: true }), "price_waiting");
+    assert.equal(keepPartnerUi("awaiting_payment", "price_requested"), false);
+    assert.equal(keepPartnerUi("price_requested", "awaiting_payment"), false);
+  });
+  it("rejected / expired request ends with its own screen; other ends are generic", () => {
+    assert.equal(partnerScreen(ses("cancelled", { priceRequest: { status: "rejected" } }), off), "price_ended");
+    assert.equal(partnerScreen(ses("expired", { priceRequest: { status: "expired" } }), off), "price_ended");
+    assert.equal(partnerScreen(ses("cancelled"), off), "ended");
+    assert.equal(keepPartnerUi("awaiting_payment", "cancelled"), false);
+  });
+  it("money in full beats everything; claimed / confirmed have their screens", () => {
+    assert.equal(partnerScreen(ses("awaiting_payment", { paidAmount: 400000 }), { editing: true, asking: true }), "paid_waiting");
+    assert.equal(partnerScreen(ses("payment_claimed"), off), "waiting");
+    assert.equal(partnerScreen(ses("confirmed", { paidAmount: 400000 }), off), "done");
   });
 });
