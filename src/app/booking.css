@@ -348,7 +348,8 @@
 .ci-taxi p { margin: 0; }
 .ci-help-items { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .ci-help-item { display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 10px; border-radius: 12px; background: var(--bk-page); font-size: 14px; font-weight: 600; color: var(--c-black); }
-.ci-actions-help { position: static; margin: 10px 0 0; padding: 0; background: transparent; }
+.ci-actions-help { position: static; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 10px 0 0; padding: 0; background: transparent; overflow: visible; }
+.ci-actions-help .ci-chip { justify-content: center; padding: 0 6px; font-size: 13px; }
 .ci-actions-help .ci-chip:first-child { background: #fff; color: var(--c-black); border-color: var(--bk-border-strong); }
 .ci-help-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .ci-help-btns .bk-btn { margin-top: 0; padding: 0 10px; font-size: 14px; white-space: nowrap; }
