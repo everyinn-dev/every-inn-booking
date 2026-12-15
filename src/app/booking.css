@@ -341,6 +341,15 @@
 .ci-lb-btn { min-width: 44px; min-height: 44px; border: 0; border-radius: 999px; background: rgba(255,255,255,.15); color: #fff; font-size: 22px; cursor: pointer; }
 .ci-lb-hint { color: #bbb; font-size: 12px; text-align: center; padding: 0 0 12px; }
 .ci-sheet .bk-grid-2 .bk-btn { margin-top: 0; }
+.ci-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.ci-map-btn { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--bk-border-strong); background: #fff; color: var(--c-black); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.ci-address { margin-top: 4px; font-size: 14px; color: var(--c-black); }
+.ci-taxi { display: block; margin-top: 12px; }
+.ci-taxi p { margin: 0; }
+.ci-help-items { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.ci-help-item { display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 10px; border-radius: 12px; background: var(--bk-page); font-size: 14px; font-weight: 600; color: var(--c-black); }
+.ci-actions-help { position: static; margin: 10px 0 0; padding: 0; background: transparent; }
+.ci-actions-help .ci-chip:first-child { background: #fff; color: var(--c-black); border-color: var(--bk-border-strong); }
 .ci-help-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .ci-help-btns .bk-btn { margin-top: 0; padding: 0 10px; font-size: 14px; white-space: nowrap; }
 @media (max-width: 359px) { .ci-help-btns { grid-template-columns: 1fr; } }

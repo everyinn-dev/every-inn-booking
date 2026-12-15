@@ -2,13 +2,13 @@
 /**
  * CI-2 — the guest check-in guide, one renderer for /nhan-phong/<key> and /checkin. Blocks in the order the guest
  * follows: header + countdown → action chips → codes + door steps → way in → videos → check-in/out pictures → wifi →
- * house rules → help (early check-in / luggage, key page only) → hotline. Codes only come from the server, on time.
+ * house rules → help (early check-in / luggage shown as info, then Messenger / Instagram / Zalo) → hotline. Codes only come from the server, on time.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dayOf, timeOf, whenOf } from "@/shared/booking-kit/format";
-import type { CheckinCodeView, CheckinGuidePage, CheckinKeyPageData, CheckinRequestKind } from "@/shared/booking-kit/types";
-import { api, copyText } from "@/lib/booking/client";
-import { arrivalSlots, countdownText, nextReveal, REQUEST_KIND_LABEL, requestMessage, requestStatusText } from "@/lib/booking/checkinGuide";
+import type { CheckinCodeView, CheckinGuidePage, CheckinKeyPageData } from "@/shared/booking-kit/types";
+import { copyText } from "@/lib/booking/client";
+import { countdownText, nextReveal, REQUEST_KIND_LABEL, requestStatusText } from "@/lib/booking/checkinGuide";
 
 type Img = { src: string; alt: string };
 
@@ -30,13 +30,12 @@ export function useToast() {
 export default function GuidePage({
   page,
   onRefresh,
-  checkinKey,
   poll = true,
 }: {
   page: CheckinGuidePage | CheckinKeyPageData;
   /** refetch the page data (a code's time passed, tab back in view, after a request) */
   onRefresh: () => void | Promise<void>;
-  /** /nhan-phong only: enables the help requests */
+  /** /nhan-phong passes its key (kept for callers; the help block no longer sends requests) */
   checkinKey?: string;
   /** refetch every minute while the tab is visible (off for /checkin: each lookup re-checks the phone) */
   poll?: boolean;
@@ -44,7 +43,6 @@ export default function GuidePage({
   const toast = useToast();
   const [now, setNow] = useState(() => Date.now());
   const [lightbox, setLightbox] = useState<{ images: Img[]; index: number } | null>(null);
-  const [sheet, setSheet] = useState<CheckinRequestKind | null>(null);
   const copy = async (label: string, v: string) => toast.show((await copyText(v)) ? `Đã copy ${label}` : "Không copy được, bạn giữ lâu để copy nhé");
 
   // clock for the countdown; refetch when a hidden code's time passes, and every minute while visible
@@ -104,13 +102,13 @@ export default function GuidePage({
   ];
   const openImage = (src: string) => setLightbox({ images: allImages, index: Math.max(0, allImages.findIndex((i) => i.src === src)) });
 
+  // owner 2026-12-15: chat chips live in "Cần hỗ trợ?" (Messenger → Instagram → Zalo); the call button is the hotline
+  // below and the way there is the small "Chỉ đường" next to the branch name
   const chips = [
-    page.branch.mapsUrl ? { href: page.branch.mapsUrl, label: "📍 Chỉ đường", ext: true } : null,
-    c.hotlineTel ? { href: c.hotlineTel, label: "📞 Gọi Home", ext: false } : null,
-    c.zaloUrl ? { href: c.zaloUrl, label: "💬 Zalo", ext: true } : null,
-    c.instagramUrl ? { href: c.instagramUrl, label: "📷 Instagram", ext: true } : null,
-    c.messengerUrl ? { href: c.messengerUrl, label: "Messenger", ext: true } : null,
-  ].filter((x): x is { href: string; label: string; ext: boolean } => !!x);
+    c.messengerUrl ? { href: c.messengerUrl, label: "💬 Messenger" } : null,
+    c.instagramUrl ? { href: c.instagramUrl, label: "📷 Instagram" } : null,
+    c.zaloUrl ? { href: c.zaloUrl, label: "💬 Zalo" } : null,
+  ].filter((x): x is { href: string; label: string } => !!x);
 
   return (
     <main className="bk-page ci-page">
@@ -118,9 +116,17 @@ export default function GuidePage({
         {/* 1. header */}
         <header className="bk-card ci-hero">
           <p className="ci-hello">Chào {b.guestFirstName ?? "bạn"} 👋</p>
-          <h1 className="bk-title">Every Inn {page.branch.name}</h1>
+          <div className="ci-title-row">
+            <h1 className="bk-title">Every Inn {page.branch.name}</h1>
+            {page.branch.mapsUrl ? (
+              <a className="ci-map-btn" href={page.branch.mapsUrl} target="_blank" rel="noopener noreferrer">
+                📍 Chỉ đường
+              </a>
+            ) : null}
+          </div>
+          {page.branch.address ? <p className="ci-address">{page.branch.address}</p> : null}
           <p className="bk-sub">
-            Đơn <b>{b.code}</b> · {b.roomLabel}
+            {b.roomLabel}
             {b.floorLabel ? ` · ${b.floorLabel}` : ""}
           </p>
           <div className="bk-times">
@@ -137,17 +143,6 @@ export default function GuidePage({
           </div>
           {countdown ? <div className="bk-banner bk-banner-info ci-countdown">⏳ {countdown}</div> : null}
         </header>
-
-        {/* 2. action chips */}
-        {chips.length ? (
-          <nav className="ci-actions" aria-label="Liên hệ nhanh">
-            {chips.map((x) => (
-              <a key={x.label} className="ci-chip" href={x.href} {...(x.ext ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
-                {x.label}
-              </a>
-            ))}
-          </nav>
-        ) : null}
 
         {/* 3. codes + door steps */}
         <section className="bk-card" aria-labelledby="ci-codes">
@@ -186,10 +181,10 @@ export default function GuidePage({
               <span>Mặt tiền nhà · chạm để phóng to</span>
             </button>
           ) : null}
-          {page.walkingTip ? <div className="bk-banner bk-banner-warn ci-tip">🚶 {page.walkingTip}</div> : null}
+          {/* owner 2026-12-15: how to book the taxi is the highlighted box, the "taxi dropped you nearby" tip is plain text after it */}
           {page.taxi.text ? (
-            <div style={{ marginTop: 12 }}>
-              <p className="bk-guide-text">🚕 {page.taxi.text}</p>
+            <div className="bk-banner bk-banner-warn ci-tip ci-taxi">
+              <p>🚕 {page.taxi.text}</p>
               {page.taxi.address ? (
                 <button type="button" className="bk-btn bk-btn-outline bk-btn-block" style={{ marginTop: 8 }} onClick={() => copy("địa chỉ đặt xe", page.taxi.address!)}>
                   Copy địa chỉ đặt xe
@@ -197,6 +192,7 @@ export default function GuidePage({
               ) : null}
             </div>
           ) : null}
+          {page.walkingTip ? <p className="bk-guide-text" style={{ marginTop: 12 }}>🚶 {page.walkingTip}</p> : null}
         </section>
 
         {/* 5. videos */}
@@ -278,29 +274,34 @@ export default function GuidePage({
           </section>
         ) : null}
 
-        {/* 9. help */}
-        {keyPage?.requestsEnabled && checkinKey ? (
+        {/* 9. help — info only (owner 2026-12-15), then the chat chips */}
+        {chips.length || keyPage?.request ? (
           <section className="bk-card" aria-labelledby="ci-help">
             <h2 id="ci-help" className="ci-h2">
               🙋 Cần hỗ trợ?
             </h2>
-            {keyPage.request ? (
+            {keyPage?.request ? (
               <div className={`bk-banner ${keyPage.request.status === "declined" ? "bk-banner-warn" : keyPage.request.status === "open" ? "bk-banner-info" : "bk-banner-success"}`}>
                 <span>
                   <b>{REQUEST_KIND_LABEL[keyPage.request.kind]}:</b> {requestStatusText(keyPage.request.status)}
                 </span>
               </div>
             ) : (
-              <p className="bk-sub">Bạn đến sớm hơn giờ nhận phòng? Gửi yêu cầu, Home kiểm tra lịch phòng rồi mở mã sớm cho bạn.</p>
+              <p className="bk-sub">Bạn muốn check-in sớm hoặc đến sớm gửi đồ? Nhắn Home, Home kiểm tra lịch phòng rồi hỗ trợ bạn nhé.</p>
             )}
-            <div className="ci-help-btns">
-              <button type="button" className="bk-btn bk-btn-outline" onClick={() => setSheet("early_checkin")}>
-                ⏰ Check-in sớm
-              </button>
-              <button type="button" className="bk-btn bk-btn-outline" onClick={() => setSheet("luggage")}>
-                🧳 Đến sớm gửi đồ
-              </button>
+            <div className="ci-help-items" aria-hidden>
+              <span className="ci-help-item">⏰ Check-in sớm</span>
+              <span className="ci-help-item">🧳 Đến sớm gửi đồ</span>
             </div>
+            {chips.length ? (
+              <nav className="ci-actions ci-actions-help" aria-label="Nhắn Home">
+                {chips.map((x) => (
+                  <a key={x.label} className="ci-chip" href={x.href} target="_blank" rel="noopener noreferrer">
+                    {x.label}
+                  </a>
+                ))}
+              </nav>
+            ) : null}
           </section>
         ) : null}
 
@@ -317,22 +318,6 @@ export default function GuidePage({
       </div>
 
       {lightbox ? <Lightbox images={lightbox.images} start={lightbox.index} onClose={() => setLightbox(null)} /> : null}
-      {sheet && checkinKey ? (
-        <RequestSheet
-          kind={sheet}
-          checkinKey={checkinKey}
-          booking={b}
-          contacts={c}
-          nowMs={now}
-          onClose={() => setSheet(null)}
-          onSent={async () => {
-            setSheet(null);
-            toast.show("Đã gửi, Home sẽ phản hồi sớm");
-            await onRefresh();
-          }}
-          onCopied={(ok) => toast.show(ok ? "Đã copy tin nhắn, bạn dán vào khung chat nhé" : "Không copy được tin nhắn")}
-        />
-      ) : null}
       {toast.node}
     </main>
   );
@@ -508,104 +493,5 @@ function Lightbox({ images, start, onClose }: { images: Img[]; start: number; on
         <p className="ci-lb-hint">Chụm hoặc chạm 2 lần để phóng to</p>
       )}
     </div>
-  );
-}
-
-function RequestSheet({
-  kind,
-  checkinKey,
-  booking,
-  contacts,
-  nowMs,
-  onClose,
-  onSent,
-  onCopied,
-}: {
-  kind: CheckinRequestKind;
-  checkinKey: string;
-  booking: CheckinGuidePage["booking"];
-  contacts: CheckinGuidePage["contacts"];
-  nowMs: number;
-  onClose: () => void;
-  onSent: () => void | Promise<void>;
-  onCopied: (ok: boolean) => void;
-}) {
-  const slots = arrivalSlots(nowMs, Date.parse(booking.checkinAt));
-  const [arrive, setArrive] = useState<string>(slots[0]?.iso ?? "");
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const firstRef = useRef<HTMLSelectElement>(null);
-  useEffect(() => {
-    firstRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  const send = async () => {
-    setBusy(true);
-    setError(null);
-    const r = await api<unknown>("POST", `/api/checkin-key/${checkinKey}/request`, { kind, arriveAt: arrive || undefined, note: note.trim() || undefined });
-    setBusy(false);
-    if (r.ok) await onSent();
-    else setError(r.error?.message ?? "Chưa gửi được, bạn thử lại hoặc nhắn Zalo cho Home nhé.");
-  };
-  const chat = async (href: string) => {
-    onCopied(await copyText(requestMessage(kind, booking, arrive || null, note)));
-    window.open(href, "_blank", "noopener,noreferrer");
-  };
-
-  return (
-    <>
-      <div className="bk-scrim ci-scrim" onClick={onClose} aria-hidden />
-      <div className="bk-sheet ci-sheet" role="dialog" aria-modal="true" aria-labelledby="ci-sheet-title">
-        <h3 id="ci-sheet-title">{kind === "early_checkin" ? "⏰ Check-in sớm" : "🧳 Đến sớm gửi đồ"}</h3>
-        <p className="bk-sub">
-          {kind === "early_checkin" ? "Home kiểm tra lịch phòng, nếu phòng sẵn sàng sẽ mở mã sớm cho bạn." : "Home sẽ kiểm tra lịch và mở mã cổng sớm để bạn gửi đồ."}
-        </p>
-        {slots.length ? (
-          <label className="bk-field" style={{ marginTop: 12 }}>
-            <span className="bk-field-label">Bạn đến khoảng</span>
-            <select ref={firstRef} className="bk-select" value={arrive} onChange={(e) => setArrive(e.target.value)}>
-              {slots.map((s) => (
-                <option key={s.iso} value={s.iso}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-        <label className="bk-field" style={{ marginTop: 10 }}>
-          <span className="bk-field-label">Ghi chú (tuỳ chọn)</span>
-          <input className="bk-input" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder={kind === "luggage" ? "VD: 2 vali" : "VD: chuyến bay đáp sớm"} />
-        </label>
-        {error ? (
-          <p className="bk-error-text" role="alert">
-            {error}
-          </p>
-        ) : null}
-        <button type="button" className="bk-btn bk-btn-primary bk-btn-block" style={{ marginTop: 14 }} disabled={busy} onClick={() => void send()}>
-          {busy ? "Đang gửi…" : "Gửi yêu cầu cho Home"}
-        </button>
-        {contacts.zaloUrl || contacts.instagramUrl ? (
-          <div className="bk-grid-2" style={{ marginTop: 8 }}>
-            {contacts.zaloUrl ? (
-              <button type="button" className="bk-btn bk-btn-outline" onClick={() => void chat(contacts.zaloUrl!)}>
-                Nhắn Zalo
-              </button>
-            ) : null}
-            {contacts.instagramUrl ? (
-              <button type="button" className="bk-btn bk-btn-outline" onClick={() => void chat(contacts.instagramUrl!)}>
-                Nhắn Instagram
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-        <button type="button" className="bk-btn bk-btn-ghost bk-btn-block" style={{ marginTop: 8 }} onClick={onClose}>
-          Đóng
-        </button>
-      </div>
-    </>
   );
 }
