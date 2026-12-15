@@ -255,13 +255,26 @@ export default function GuidePage({
         {/* 8. house rules */}
         {page.notes.length || page.rulesImageUrl ? (
           <section className="bk-card">
-            <details className="ci-rules">
-              <summary className="ci-h2">📋 Lưu ý & nội quy</summary>
+            {/* owner 2026-12-15: always open, one tinted row per rule, rules picture last */}
+            <div className="ci-rules">
+              <h2 className="ci-h2">📋 Lưu ý & nội quy</h2>
               {page.notes.length ? (
                 <ul className="ci-notes">
-                  {page.notes.map((n, i) => (
-                    <li key={i}>{n}</li>
-                  ))}
+                  {page.notes.map((n, i) => {
+                    const r = noteParts(n, i);
+                    return (
+                      <li key={i} className="ci-note" style={{ "--ci-note": r.color } as React.CSSProperties}>
+                        <span className="ci-note-icon" aria-hidden>
+                          {r.icon}
+                        </span>
+                        <span>
+                          {r.title ? <b>{r.title}</b> : null}
+                          {r.title ? " " : null}
+                          {r.text}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : null}
               {page.rulesImageUrl ? (
@@ -270,7 +283,7 @@ export default function GuidePage({
                   <span>Nội quy · chạm để phóng to</span>
                 </button>
               ) : null}
-            </details>
+            </div>
           </section>
         ) : null}
 
@@ -321,6 +334,29 @@ export default function GuidePage({
       {toast.node}
     </main>
   );
+}
+
+const NOTE_COLORS: Record<string, string> = {
+  "🔒": "#e11d48",
+  "📌": "#e11d48",
+  "💳": "#d97706",
+  "🔥": "#ea580c",
+  "🤫": "#7c3aed",
+  "🌿": "#059669",
+  "⏰": "#0284c7",
+  "📋": "#475569",
+};
+const NOTE_FALLBACK = ["#e11d48", "#d97706", "#ea580c", "#7c3aed", "#059669", "#0284c7", "#475569"];
+
+/** "🔒 Khoá cổng: text" → icon, bold title, text, accent colour (older free-text notes still render). */
+export function noteParts(note: string, i: number): { icon: string; title: string | null; text: string; color: string } {
+  const m = /^(\p{Extended_Pictographic}\uFE0F?)\s*/u.exec(note);
+  const icon = m ? m[1]! : "•";
+  const rest = m ? note.slice(m[0].length) : note;
+  const c = rest.indexOf(":");
+  const title = c > 0 && c <= 28 ? rest.slice(0, c + 1) : null;
+  const text = title ? rest.slice(c + 1).trim() : rest;
+  return { icon, title, text, color: NOTE_COLORS[icon] ?? NOTE_FALLBACK[i % NOTE_FALLBACK.length]! };
 }
 
 function CodeTile({ label, v, onCopy, privateNote }: { label: string; v: CheckinCodeView; onCopy: (code: string) => void; privateNote?: boolean }) {
