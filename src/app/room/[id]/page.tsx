@@ -94,6 +94,7 @@ export default async function RoomDetailPage({
   const pricingCtx = roomPricingOn ? await loadRoomPricing() : null;
   const panel = panelPropsFor(pricingCtx, room, room.name, bookingOn);
   const roomFrom = (r: { id: string; roomNumber: string }) => findRoomPrice(pricingCtx, r)?.from ?? undefined;
+  const roomFromOrig = (r: { id: string; roomNumber: string }) => findRoomPrice(pricingCtx, r)?.fromOriginal ?? undefined;
 
   const roomSchema = {
     '@context': 'https://schema.org',
@@ -260,7 +261,7 @@ export default async function RoomDetailPage({
                 style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}
               >
                 {relatedRooms.map((relRoom) => (
-                  <RoomCard key={relRoom.id} room={relRoom} fromPrice={roomFrom(relRoom)} badge={findRoomPrice(pricingCtx, relRoom)?.badge ?? undefined} />
+                  <RoomCard key={relRoom.id} room={relRoom} fromPrice={roomFrom(relRoom)} originalFromPrice={roomFromOrig(relRoom)} badge={findRoomPrice(pricingCtx, relRoom)?.badge ?? undefined} />
                 ))}
               </div>
             </div>

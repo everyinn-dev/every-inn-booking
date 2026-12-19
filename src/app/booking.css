@@ -245,6 +245,8 @@
 .bk-price-notice { font-size: 13px; color: var(--bk-warn); background: var(--bk-warn-bg); padding: 4px 10px; border-radius: 8px; align-self: flex-start; font-weight: 600; }
 .bk-amounts { display: flex; flex-direction: column; gap: 6px; font-size: 14px; background: var(--bk-page); border-radius: 12px; padding: 12px; margin-top: 16px; }
 .bk-amounts .bk-between span:last-child { font-variant-numeric: tabular-nums; }
+.bk-amounts [data-kind="discount"] { color: #047857; font-weight: 600; }
+.bk-promo-nights { font-size: 0.85em; font-weight: 500; opacity: 0.9; }
 .bk-amounts [data-kind="total"] { font-weight: 700; font-size: 16px; }
 .bk-amounts [data-kind="commission"] { color: #6b4e24; font-weight: 600; }
 .bk-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; font-weight: 500; cursor: pointer; }

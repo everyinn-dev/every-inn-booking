@@ -53,6 +53,21 @@ export const storefrontDoc = () => ({
   roomRates: Object.fromEntries(
     rooms.map((r) => [r.id, { combo3h: roomBase(r, "hourly"), overnight: roomBase(r, "overnight"), dayroom: roomBase(r, "dayuse"), extraHourFee: 60000 }]),
   ),
+  roomPromoRates: Object.fromEntries(
+    rooms.map((r) => {
+      const mk = (type: "hourly" | "overnight" | "dayuse") => {
+        const list = roomBase(r, type);
+        const discount = r.id === "premier-pre03" ? 100000 : Math.round((list * 0.1) / 1000) * 1000;
+        return {
+          list,
+          final: list - discount,
+          discount,
+          promotionName: r.id === "premier-pre03" ? "Khai trương S03" : "Ưu đãi cuối năm −10%",
+        };
+      };
+      return [r.id, { combo3h: mk("hourly"), overnight: mk("overnight"), dayroom: mk("dayuse") }];
+    }),
+  ),
   roomPricing: { enabled: true },
   promoNightly: { enabled: true },
   extraGuest: { standardGuests: 2, feePerGuest: 150000, roomClasses: ["signature", "premier"] },
@@ -154,7 +169,10 @@ function search(b: J) {
             ...(r.roomClass !== "haven" && Number(b.numGuests) > 2 ? [{ code: "extra_guest", label: `Phụ thu ${Number(b.numGuests) - 2} khách`, amount: (Number(b.numGuests) - 2) * 150000 * nights }] : []),
           ],
           cappingWarning: null,
-          promotion: r.id === "premier-pre03" ? { id: "prm-s03", code: null, name: "Khai trương S03", discount: disc } : { id: "prm-weekday", code: null, name: "Ưu đãi cuối năm −10%", discount: disc },
+          promotion:
+            r.id === "premier-pre03"
+              ? { id: "prm-s03", code: null, name: "Khai trương S03", discount: disc, ...(nights > 1 ? { appliedNights: nights, totalNights: nights } : {}) }
+              : { id: "prm-weekday", code: null, name: "Ưu đãi cuối năm −10%", discount: disc, ...(nights > 1 ? { appliedNights: nights, totalNights: nights } : {}) },
           total: p - disc,
         },
         ...(shift ? { overnightAddons: { shift, maxEarlyAllowedByRule: caps[0], maxLateAllowedByRule: caps[1], surchargePerHour: 60000, earlyCheckinOptions: opt("early_checkin", caps[0]!), lateCheckoutOptions: opt("late_checkout", caps[1]!) } } : {}),

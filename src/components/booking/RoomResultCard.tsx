@@ -77,7 +77,14 @@ export default function RoomResultCard(props: { room: SearchRoom; selected: bool
           <div className="bk-price">
             <strong>{vnd(total)}</strong>
             {promo ? <s>{vnd(r.price.subtotal + addonFee(r, addons))}</s> : null}
-            {promo ? <em>−{vnd(promo.discount)}</em> : null}
+            {promo ? (
+              <em>
+                −{vnd(promo.discount)}
+                {promo.appliedNights && promo.totalNights && promo.appliedNights < promo.totalNights ? (
+                  <small className="bk-promo-nights"> ({promo.appliedNights}/{promo.totalNights} đêm)</small>
+                ) : null}
+              </em>
+            ) : null}
           </div>
         ) : null}
         {/* PTN-P partner channel: "Giá vừa cập nhật: A → B" after a silent refresh; never passed on the guest channel */}

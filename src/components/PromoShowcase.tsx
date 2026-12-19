@@ -97,7 +97,9 @@ export default function PromoShowcase({ campaigns, section = false, webBooking =
         <h2 id="promo-strip-heading" className="promo-strip-title">Ưu đãi đang diễn ra</h2>
         {cards}
         <p className="promo-strip-note">
-          {webBooking ? 'Ưu đãi được hệ thống tự áp dụng khi đặt phòng hoặc khi Home báo giá.' : 'Ưu đãi được áp dụng khi Home báo giá qua tin nhắn.'}
+          {webBooking
+            ? 'Ưu đãi được hệ thống tự tính trên giá phòng khi xem, đặt trực tuyến hoặc khi Home báo giá.'
+            : 'Giá hệ thống tự tính theo ưu đãi khi xem từng phòng — hãy liên hệ Home để kiểm tra lịch trống và giá chính xác nhé.'}
         </p>
       </div>
     </section>

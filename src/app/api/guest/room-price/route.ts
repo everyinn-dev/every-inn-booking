@@ -51,9 +51,21 @@ export async function POST(req: Request) {
         price: mine.price
           ? {
               basePrice: mine.price.basePrice,
+              holidaySurcharge: mine.price.holidaySurcharge ?? 0,
+              extraGuestFee: mine.price.extraGuestFee ?? 0,
+              extraFee: mine.price.extraFee ?? 0,
               subtotal: mine.price.subtotal,
               total: mine.price.total ?? mine.price.subtotal,
-              promotion: mine.price.promotion ? { name: mine.price.promotion.name, discount: mine.price.promotion.discount } : null,
+              promotion: mine.price.promotion
+                ? {
+                    id: mine.price.promotion.id ?? null,
+                    name: mine.price.promotion.name,
+                    discount: mine.price.promotion.discount,
+                    appliedNights: mine.price.promotion.appliedNights ?? null,
+                    totalNights: mine.price.promotion.totalNights ?? null,
+                    stack: mine.price.promotion.stack?.map((x) => ({ id: x.id, name: x.name, discount: x.discount })) ?? null,
+                  }
+                : null,
               lines: mine.price.lines,
             }
           : null,

@@ -20,11 +20,13 @@ export default async function Home() {
   // RP-4: room cards show each room's own "Từ …" from Booking Core; the price table below is not rendered
   const pricingCtx = roomPricingOn ? await loadRoomPricing() : null;
   const fromPrices: Record<string, number> = {};
+  const originalPrices: Record<string, number> = {};
   // PC-3: the "-15%" sticker of each card comes from Core's public promotions (none when Core is unreachable)
   const badges: Record<string, string> = {};
   for (const r of [...ROOMS, ...(branch2On ? PREMIER_ROOMS : [])]) {
     const info = findRoomPrice(pricingCtx, r);
     if (info?.from) fromPrices[r.id] = info.from;
+    if (info?.fromOriginal) originalPrices[r.id] = info.fromOriginal;
     if (info?.badge) badges[r.id] = info.badge;
   }
   const campaigns = pricingCtx?.campaigns ?? [];
@@ -37,7 +39,7 @@ export default async function Home() {
       {/* Season promo cards: inside the price table when it is shown, else in their own strip above the rooms */}
       {roomPricingOn && <PromoShowcase section campaigns={campaigns} webBooking={bookingOn} />}
       {/* MP-4: Premier / Cầm Bá Thước only when BRANCH2_ENABLED=true */}
-      <Rooms showPremier={branch2On} prices={roomPricingOn ? fromPrices : undefined} badges={badges} />
+      <Rooms showPremier={branch2On} prices={roomPricingOn ? fromPrices : undefined} originalPrices={roomPricingOn ? originalPrices : undefined} badges={badges} />
       {/* Loyalty lookup (hạng thành viên & tem): shown only when LOYALTY_ENABLED=true (dev).
           Omitted completely when false (prod) — set LOYALTY_ENABLED="true" in wrangler.jsonc to bring it back. */}
       {loyaltyOn && <LoyaltyLookup comingSoon={false} />}

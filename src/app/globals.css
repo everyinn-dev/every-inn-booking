@@ -3086,8 +3086,10 @@ ul {
 .rp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .rp-price { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .rp-price strong { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
+.rp-orig { color: var(--c-gray-400, #94a3b8); font-size: var(--fz-sm); font-weight: 500; text-decoration: line-through; }
 .rp-unit { color: var(--c-gray-600); font-size: var(--fz-sm); }
 .rp-hint { font-size: var(--fz-xs); color: var(--c-gray-600); background: var(--c-gray-100); padding: 2px 8px; border-radius: 999px; }
+.rp-hint.is-promo { color: #9a2c18; background: #fff4ed; font-weight: 600; }
 
 .rp-plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--c-gray-100); padding: 4px; border-radius: 12px; }
 .rp-plan {
@@ -3137,8 +3139,13 @@ ul {
 .rp-line-main span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rp-line-sub { font-size: var(--fz-xs); color: var(--c-gray-600); }
 .rp-line-time { font-size: var(--fz-xs); color: #7a5a30; background: rgba(196, 161, 115, 0.12); border-radius: 6px; padding: 4px 8px; margin-top: 2px; line-height: 1.4; }
+.rp-line-discount { color: #059669; font-weight: 600; }
+.rp-line-discount .rp-line-main span:first-child { color: #047857; }
 .rp-line-total { border-top: 1px solid var(--c-gray-200); padding-top: 10px; font-weight: 700; font-size: var(--fz-base); }
 .rp-line-total .rp-line-main span:first-child { color: var(--c-black); }
+.rp-plan-orig { display: block; font-size: 10px; font-weight: 400; color: var(--c-gray-400, #94a3b8); text-decoration: line-through; line-height: 1.1; }
+.rp-disclaimer { margin: 0; font-size: var(--fz-xs); line-height: 1.45; color: var(--c-gray-600); }
+.room-price-orig, .pre-card-price-orig { color: var(--c-gray-400, #94a3b8); font-size: 0.82em; font-weight: 500; text-decoration: line-through; margin-right: 6px; }
 
 /* promotion stamps (display only — the Home confirms the exact price) */
 .rp-stamps { display: flex; flex-direction: column; gap: 10px; }
