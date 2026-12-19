@@ -29,9 +29,10 @@ test('Premier gets the landing promo on the same days as Haven / Signature', () 
 test('home renders the promo strip (Core campaigns) when the price table is hidden; card badges come from Core', () => {
   const home = src('src/app/page.tsx');
   assert.match(home, /roomPricingOn && <PromoShowcase section campaigns=\{campaigns\} webBooking=\{bookingOn\} \/>/);
-  // web booking off (prod) → the note must not promise "tự áp dụng khi đặt phòng"
+  // web booking off (prod) → the note must not promise "đặt trực tuyến"
   const strip = src('src/components/PromoShowcase.tsx');
-  assert.match(strip, /webBooking \? 'Ưu đãi được hệ thống tự áp dụng khi đặt phòng hoặc khi Home báo giá\.' : 'Ưu đãi được áp dụng khi Home báo giá qua tin nhắn\.'/);
+  assert.match(strip, /Ưu đãi được hệ thống tự tính trên giá phòng khi xem, đặt trực tuyến hoặc khi Home báo giá\./);
+  assert.match(strip, /Giá hệ thống tự tính theo ưu đãi khi xem từng phòng — hãy liên hệ Home để kiểm tra lịch trống và giá chính xác nhé\./);
   assert.match(src('src/components/PremierRoomCard.tsx'), /\{badge && <span className="room-sale-badge">\{badge\}<\/span>\}/);
   assert.match(src('src/components/RoomCard.tsx'), /\{badge && <span className="room-sale-badge">\{badge\}<\/span>\}/);
 });

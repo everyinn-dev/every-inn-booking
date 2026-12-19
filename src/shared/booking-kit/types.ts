@@ -32,6 +32,8 @@ export interface Storefront {
   bookingWindow: { today: string; maxAdvanceDays: number; maxDate: string; minLeadMinutes: number };
   /** RP-2: each selling room's own list price (room price while room pricing is on, else its class price); absent on an older Core */
   roomRates?: Record<string, ClassRates>;
+  /** PC-4: each selling room's promo-applied price preview for a standard 1-guest stay starting today (VN), Core-authoritative */
+  roomPromoRates?: Record<string, { combo3h: PromoRatePreview | null; overnight: PromoRatePreview | null; dayroom: PromoRatePreview | null }>;
   /** RP-2: true = Core prices every room by its own list price */
   roomPricing?: { enabled: boolean };
   /** RP-6: true = Core discounts only the nights a promotion covers (multi-night day stays); absent = first night decides */
@@ -100,11 +102,34 @@ export interface AddonOption {
   unavailableReason?: string;
 }
 
+export interface PromoRatePreview {
+  list: number;
+  final: number;
+  discount: number;
+  promotionName: string | null;
+}
+
 export interface SearchRoom {
   room: { id: string; propertyId?: string; roomNumber: string; name: string; roomClass: RoomClass; maxGuests: number; areaSqm: number | null; floor: number };
   available: boolean;
   reasons: { code: string; message: string }[];
-  price: { basePrice: number; subtotal: number; extraGuestFee: number; extraFee: number; holidaySurcharge: number; total?: number; promotion?: { name: string; discount: number; appliedNights?: number | null; totalNights?: number | null } | null; lines: { code: string; label: string; amount: number }[] } | null;
+  price: {
+    basePrice: number;
+    subtotal: number;
+    extraGuestFee: number;
+    extraFee: number;
+    holidaySurcharge: number;
+    total?: number;
+    promotion?: {
+      id?: string | null;
+      name: string;
+      discount: number;
+      appliedNights?: number | null;
+      totalNights?: number | null;
+      stack?: { id: string; code?: string | null; name: string; discount: number }[];
+    } | null;
+    lines: { code: string; label: string; amount: number }[];
+  } | null;
   overnightAddons?: { shift: string; maxEarlyAllowedByRule: number; maxLateAllowedByRule: number; surchargePerHour: number; earlyCheckinOptions: AddonOption[]; lateCheckoutOptions: AddonOption[] } | null;
 }
 

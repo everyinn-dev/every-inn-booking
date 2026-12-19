@@ -105,12 +105,20 @@ export default function SplitStayPlans(props: {
                           Phòng {s.room.roomNumber} · {timeOf(s.checkinAt)} {dayOf(s.checkinAt)} → {timeOf(s.checkoutAt)} {dayOf(s.checkoutAt)}
                         </span>
                         <span>
-                          {s.nights} đêm · {vnd(s.partnerPricing?.guestTotal ?? s.price.subtotal)}
+                          {s.nights} đêm ·{' '}
+                          {s.partnerPricing && s.partnerPricing.promotionDiscount > 0 ? <s>{vnd(s.partnerPricing.listPrice)}</s> : null}{' '}
+                          {vnd(s.partnerPricing?.guestTotal ?? s.price.subtotal)}
                         </span>
                       </li>
                     ))}
                   </ul>
                   <div className="bk-amounts" style={{ marginTop: 0 }}>
+                    {pp && pp.promotionDiscount > 0 ? (
+                      <div className="bk-between" data-kind="discount">
+                        <span>Ưu đãi công khai</span>
+                        <span>−{vnd(pp.promotionDiscount)}</span>
+                      </div>
+                    ) : null}
                     <div className="bk-between" data-kind="total">
                       <span>Tổng khách trả ({p.totals.nights} đêm)</span>
                       <span>{vnd(pp?.guestTotal ?? p.totals.subtotal)}</span>

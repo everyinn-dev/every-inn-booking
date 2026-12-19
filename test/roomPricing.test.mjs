@@ -73,8 +73,13 @@ describe("POST /api/guest/room-price", () => {
     const { data } = await res.json();
     assert.equal(data.roomId, "sig-202");
     assert.equal(data.price.basePrice, 629000); // the room's own list price (owner list: Signature 629k a night)
+    assert.equal(data.price.holidaySurcharge, 0);
+    assert.equal(data.price.extraGuestFee, 0);
+    assert.equal(data.price.extraFee, 0);
     assert.equal(data.price.total, 629000 - 62900);
+    assert.equal(data.price.promotion.id, "prm-weekday");
     assert.equal(data.price.promotion.name, "Ưu đãi cuối năm −10%");
+    assert.equal(data.price.promotion.code, undefined); // never leaks promo code
     assert.equal(typeof data.available, "boolean");
     assert.equal(data.rooms, undefined); // no other room leaks
   });
@@ -104,7 +109,11 @@ describe("storefront → room prices", () => {
     const ctx = buildRoomPricing(storefrontDoc(), true);
     assert.deepEqual(ctx.rooms["sig-202"].rates, { combo3h: 389000, overnight: 629000, dayroom: 799000 });
     assert.equal(ctx.rooms["sig-102"].rates.overnight, 629000);
-    assert.equal(ctx.rooms["sig-202"].from, 389000);
+    // PC-4: `from` uses Core's promo-applied price; `fromOriginal` keeps the list price
+    assert.equal(ctx.rooms["sig-202"].fromOriginal, 389000);
+    assert.equal(ctx.rooms["sig-202"].from, 389000 - Math.round((389000 * 0.1) / 1000) * 1000);
+    assert.equal(buildRoomPricing({ ...storefrontDoc(), roomPromoRates: undefined }, true).rooms["sig-202"].from, 389000);
+    assert.equal(buildRoomPricing({ ...storefrontDoc(), roomPromoRates: undefined }, true).rooms["sig-202"].fromOriginal, null);
     // per-room prices: Premier S00/S01 differ from S02/S03 (owner list)
     assert.deepEqual(ctx.rooms["premier-pre00"].rates, { combo3h: 429000, overnight: 689000, dayroom: 979000 });
     assert.deepEqual(ctx.rooms["premier-pre03"].rates, { combo3h: 409000, overnight: 659000, dayroom: 889000 });
@@ -146,17 +155,19 @@ describe("storefront → room prices", () => {
   });
 });
 
-describe("RP-7 room price box (display only, book by message)", () => {
+describe("RP-7 / PC-4 room price box (Core promo pricing, book by message)", () => {
   const panel = readFileSync(resolve("../src/components/RoomPricePanel.tsx"), "utf8");
 
-  it("no live price call: the list price quote is computed from the server props", () => {
-    assert.doesNotMatch(panel, /\/api\/guest\/room-price/);
-    assert.doesNotMatch(panel, /fetch\(/);
+  it("calls /api/guest/room-price for Core-authoritative discounts and never computes discounts client-side", () => {
+    assert.match(panel, /fetch\('\/api\/guest\/room-price'/);
     assert.match(panel, /toStay\(criteria, shifts, \{\}, dayuse\)/);
-    assert.match(panel, /Tổng giá niêm yết/);
-    // promotions are stamps (Core's rules mirrored), never subtracted from the list price
+    assert.match(panel, /Tổng sau ưu đãi/);
+    assert.match(panel, /Giá hệ thống tự tính theo ưu đãi, hãy liên hệ Home để kiểm tra lịch trống và giá chính xác nhé\./);
     assert.match(panel, /promoCoverage\(/);
-    assert.doesNotMatch(panel, /total\s*-\s*/);
+    assert.match(panel, /rp-line-discount/);
+    assert.match(panel, /rp-orig/);
+    assert.doesNotMatch(panel, /total\s*-\s*discount/);
+    assert.doesNotMatch(panel, /discountValue\s*\/\s*100/);
   });
 
   it("CTA = Instagram / Zalo / Messenger in a new tab, the shared contacts and the price notes", () => {
