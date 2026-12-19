@@ -6,7 +6,7 @@
  *  - promotions: Core's PUBLIC promotions that may apply to this room (Core decides the final discount per stay).
  * Never throws: a Core outage must not break a marketing page.
  */
-import type { PublicPromotion, RoomClass, Storefront, StorefrontCampaign } from "@/shared/booking-kit/types";
+import type { PromoRatePreview, PublicPromotion, RoomClass, Storefront, StorefrontCampaign } from "@/shared/booking-kit/types";
 import { bffEnv, branch2Enabled } from "./bff";
 import { gateStorefront, isBranch2Room } from "./branches";
 import { storefront } from "./storefront";
@@ -19,12 +19,16 @@ export interface RoomPriceInfo {
   roomClass: RoomClass;
   maxGuests: number;
   rates: Record<PlanKey, number | null>;
+  /** PC-4: Core promo-applied price preview per plan for a standard 1-guest stay starting today (VN) */
+  promoRates: Record<PlanKey, PromoRatePreview | null>;
   extraHourFee: number;
   /** extra-guest surcharge when this class has one: from guest N+1, per guest per stay unit */
   extraGuest: { standardGuests: number; feePerGuest: number } | null;
   promos: PublicPromotion[];
-  /** cheapest list price of the three plans (cards: "Từ …") */
+  /** cheapest effective price of the three plans after Core public promotions (cards: "Từ …") */
   from: number | null;
+  /** original list price of that cheapest plan when discounted, else null */
+  fromOriginal: number | null;
   /** PC-3: the room card sticker ("-15%") from Core's public promotions running today; null = none */
   badge: string | null;
 }
@@ -93,17 +97,34 @@ export function buildRoomPricing(raw: Storefront, branch2On: boolean): RoomPrici
     const src = own ?? cls;
     if (!src) continue;
     const rates = { combo3h: src.combo3h ?? null, overnight: src.overnight ?? null, dayroom: src.dayroom ?? null };
-    const values = Object.values(rates).filter((v): v is number => typeof v === "number" && v > 0);
+    const ownPromo = sf.roomPromoRates?.[room.id];
+    const promoRates: Record<PlanKey, PromoRatePreview | null> = {
+      combo3h: ownPromo?.combo3h ?? null,
+      overnight: ownPromo?.overnight ?? null,
+      dayroom: ownPromo?.dayroom ?? null,
+    };
+    const candidates = (["combo3h", "overnight", "dayroom"] as const)
+      .map((k) => {
+        const listRate = promoRates[k]?.list ?? rates[k];
+        const finalRate = promoRates[k]?.final ?? rates[k];
+        if (typeof finalRate !== "number" || finalRate <= 0) return null;
+        return { list: typeof listRate === "number" && listRate > 0 ? listRate : finalRate, final: finalRate };
+      })
+      .filter((x): x is { list: number; final: number } => x !== null)
+      .sort((a, b) => a.final - b.final);
+    const best = candidates[0] ?? null;
     rooms[room.id] = {
       coreRoomId: room.id,
       roomNumber: room.roomNumber,
       roomClass: room.roomClass,
       maxGuests: room.maxGuests,
       rates,
+      promoRates,
       extraHourFee: src.extraHourFee ?? 60_000,
       extraGuest: sf.extraGuest.roomClasses.includes(room.roomClass) ? { standardGuests: sf.extraGuest.standardGuests, feePerGuest: sf.extraGuest.feePerGuest } : null,
       promos: promosForRoom(sf.publicPromotions ?? [], room, sf.bookingWindow.today),
-      from: values.length ? Math.min(...values) : null,
+      from: best ? best.final : null,
+      fromOriginal: best && best.list > best.final ? best.list : null,
       badge: null,
     };
     rooms[room.id]!.badge = promoBadge(rooms[room.id]!.promos, sf.bookingWindow.today);
@@ -127,6 +148,7 @@ export function panelPropsFor(ctx: RoomPricingContext | null, landing: { id: str
     roomClass: info.roomClass,
     maxGuests: info.maxGuests,
     rates: info.rates,
+    promoRates: info.promoRates,
     extraHourFee: info.extraHourFee,
     extraGuest: info.extraGuest,
     promos: info.promos,

@@ -11,8 +11,9 @@ import type { PremierRoom } from '../data/premierRooms';
  * The whole card opens the studio: the photo is its own link (so swiping still works) and the title link stretches
  * over the text area (`.pre-card-link::after`).
  */
-export default function PremierRoomCard({ room, priority = false, fromPrice, badge }: { room: PremierRoom; priority?: boolean; fromPrice?: number; badge?: string }) {
+export default function PremierRoomCard({ room, priority = false, fromPrice, originalFromPrice, badge }: { room: PremierRoom; priority?: boolean; fromPrice?: number; originalFromPrice?: number; badge?: string }) {
   const href = `/premier/${room.slug}`;
+  const cheapest = fromPrice ?? getCheapestPrice('premier');
   return (
     <article className="pre-card" aria-label={room.name}>
       <div className="pre-card-media">
@@ -28,7 +29,10 @@ export default function PremierRoomCard({ room, priority = false, fromPrice, bad
               {room.name}
             </Link>
           </h4>
-          <span className="pre-card-price">từ {fmtVND(fromPrice ?? getCheapestPrice('premier'))}</span>
+          <span className="pre-card-price">
+            {originalFromPrice && originalFromPrice > cheapest && <s className="pre-card-price-orig">{fmtVND(originalFromPrice)}</s>}
+            từ {fmtVND(cheapest)}
+          </span>
         </div>
         <ul className="pre-tags" aria-label="Thông tin phòng">
           <li>

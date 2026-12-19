@@ -8,13 +8,15 @@ import { AreaIcon, GuestsIcon, FloorIcon } from './Icons';
 
 interface RoomCardProps {
   room: RoomInfo;
-  /** RP-4: this room's cheapest list price from Booking Core (ROOM_PRICING_ENABLED); else the static class price */
+  /** RP-4 / PC-4: this room's cheapest price from Booking Core (after public promo); else the static class price */
   fromPrice?: number;
+  /** PC-4: original list price when `fromPrice` is discounted by Core */
+  originalFromPrice?: number;
   /** PC-3: the promotion sticker from Booking Core ("-15%"); absent = none */
   badge?: string;
 }
 
-export default function RoomCard({ room, fromPrice, badge }: RoomCardProps) {
+export default function RoomCard({ room, fromPrice, originalFromPrice, badge }: RoomCardProps) {
   const cheapest = fromPrice ?? getCheapestPrice(room.priceClass);
 
   const images = room.images.gallery?.length ? room.images.gallery : [room.images.thumbnail];
@@ -209,7 +211,10 @@ export default function RoomCard({ room, fromPrice, badge }: RoomCardProps) {
         </div>
         <p className="room-short-desc">{room.shortDesc}</p>
         <div className="room-price">
-          <span className="price-amount">Từ {fmtVND(cheapest)}</span>
+          <span className="price-amount">
+            {originalFromPrice && originalFromPrice > cheapest && <s className="room-price-orig">{fmtVND(originalFromPrice)}</s>}
+            Từ {fmtVND(cheapest)}
+          </span>
           <span className="book-link">Xem phòng →</span>
         </div>
       </div>
