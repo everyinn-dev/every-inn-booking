@@ -49,6 +49,7 @@ export interface RoomPricePanelProps {
 }
 
 interface QuoteLine {
+  code?: string;
   label: string;
   amount: number;
   sub?: string;
@@ -226,7 +227,7 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
     }
   }
   const fallbackTotal = rate ? fallbackLines.reduce((s, l) => s + l.amount, 0) : null;
-  const displayLines: QuoteLine[] = livePrice ? livePrice.lines.map((l) => ({ label: l.label, amount: l.amount })) : fallbackLines;
+  const displayLines: QuoteLine[] = livePrice ? livePrice.lines.map((l) => ({ code: l.code, label: l.label, amount: l.amount })) : fallbackLines;
   const activePromo = livePrice?.promotion && livePrice.promotion.discount > 0 ? livePrice.promotion : null;
   const previewPromo = !criteria && promoRates?.[plan] && promoRates[plan]!.discount > 0 ? promoRates[plan]! : null;
   const displaySubtotal = livePrice ? livePrice.subtotal : fallbackTotal;
@@ -403,7 +404,7 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
               <li key={`${l.label}-${i}`}>
                 <div className="rp-line-main">
                   <span>{l.label}</span>
-                  <span>{vnd(l.amount)}</span>
+                  {l.code !== 'holiday_surcharge' && <span>{vnd(l.amount)}</span>}
                 </div>
                 {l.sub && <small className="rp-line-sub">{l.sub}</small>}
                 {i === 0 && timeLine && <small className="rp-line-time">{timeLine}</small>}

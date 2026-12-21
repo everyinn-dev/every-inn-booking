@@ -85,6 +85,7 @@ export default function RoomResultCard(props: { room: SearchRoom; selected: bool
                 ) : null}
               </em>
             ) : null}
+            {r.price.holidaySurcharge > 0 ? <small className="bk-help">Đã gồm phụ thu lễ</small> : null}
           </div>
         ) : null}
         {/* PTN-P partner channel: "Giá vừa cập nhật: A → B" after a silent refresh; never passed on the guest channel */}
