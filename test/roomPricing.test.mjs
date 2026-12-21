@@ -167,6 +167,7 @@ describe("RP-7 / PC-4 room price box (Core promo pricing, book by message)", () 
     assert.match(panel, /promoCoverage\(/);
     assert.match(panel, /livePlanRates/);
     assert.match(panel, /appliedPromoIds/);
+    assert.match(panel, /Đã gồm phụ thu lễ/);
     assert.match(panel, /rp-line-discount/);
     assert.match(panel, /rp-orig/);
     assert.doesNotMatch(panel, /total\s*-\s*discount/);
