@@ -291,7 +291,8 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
       : `Thời gian bạn chọn được áp dụng ưu đãi một phần (${cov.qualifying.length}/${cov.nights.length} đêm: ${cov.qualifying.map(dm).join(', ')})`;
 
   const hasPromo = !!activePromo || (!criteria && !!previewPromo);
-  const hintText = hasPromo ? 'Giá sau ưu đãi' : quoteLoading ? 'Đang tính giá…' : 'Giá niêm yết';
+  const hasHolidaySurcharge = !hasPromo && !quoteLoading && !!livePrice && livePrice.holidaySurcharge > 0;
+  const hintText = hasPromo ? 'Giá sau ưu đãi' : quoteLoading ? 'Đang tính giá…' : hasHolidaySurcharge ? 'Đã gồm phụ thu lễ' : 'Giá niêm yết';
 
   const body = (prefix: string) => (
     <div className="rp-body">
