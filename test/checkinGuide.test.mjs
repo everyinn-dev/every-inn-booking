@@ -3,8 +3,10 @@
  * request status copy.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
-import { arrivalSlots, countdownText, durationText, nextReveal, requestMessage, requestStatusText } from "../src/lib/booking/checkinGuide.ts";
+import { arrivalSlots, countdownText, durationText, formatDoorCode, nextReveal, requestMessage, requestStatusText } from "../src/lib/booking/checkinGuide.ts";
 
 const code = (over = {}) => ({ code: null, visible: false, visibleFrom: "2026-12-10T05:00:00.000Z", missing: false, custom: false, ...over });
 const NOW = Date.parse("2026-12-10T03:40:00.000Z"); // 10:40 VN
@@ -41,5 +43,15 @@ describe("check-in guide helpers", () => {
     );
     assert.match(requestMessage("early_checkin", { code: "EI-1", roomNumber: "201" }, null, ""), /muốn check-in sớm\. Home/);
     assert.equal(requestStatusText("gate_opened"), "Home đã mở mã cổng cho bạn");
+  });
+
+  it("formatDoorCode appends # to gate/room passcodes without doubling", () => {
+    assert.equal(formatDoorCode("123456"), "123456#");
+    assert.equal(formatDoorCode("123456#"), "123456#");
+    assert.equal(formatDoorCode(" 8899 "), "8899#");
+    assert.equal(formatDoorCode(""), "");
+    assert.equal(formatDoorCode("   "), "");
+    const guideSrc = readFileSync(fileURLToPath(new URL("../src/components/checkin/GuidePage.tsx", import.meta.url)), "utf8");
+    assert.match(guideSrc, /const displayCode = formatDoorCode\(v\.code\)/);
   });
 });

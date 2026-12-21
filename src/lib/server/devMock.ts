@@ -130,6 +130,24 @@ function search(b: J) {
     checkoutAt: co,
     bookingWindow: { maxAdvanceDays: 90, maxDate: plus(today(), 90) },
     ...(shift ? { shiftSummary: storefrontDoc().overnight.shifts.map((s) => ({ code: s.code, label: s.label, checkinAt: ci, checkoutAt: co, availableRooms: s.code === "21-9" ? 0 : 5, past: false })) } : {}),
+    ...(b.includePlanRates
+      ? {
+          planPromoRates: Object.fromEntries(
+            rooms
+              .filter((r) => (!b.roomClass || r.roomClass === b.roomClass) && (!b.propertyId || roomProp(r) === b.propertyId))
+              .map((r) => [
+                r.id,
+                Object.fromEntries(
+                  (["combo3h", "overnight", "dayroom"] as const).map((code) => {
+                    const list = roomBase(r, code === "combo3h" ? "hourly" : code === "dayroom" ? "dayuse" : "overnight");
+                    const disc = r.id === "premier-pre03" ? 100000 : Math.round((list * 0.1) / 1000) * 1000;
+                    return [code, { list, final: list - disc, discount: disc, promotionName: r.id === "premier-pre03" ? "Khai trương S03" : "Ưu đãi cuối năm −10%" }];
+                  }),
+                ),
+              ]),
+          ),
+        }
+      : {}),
     rooms: rooms
       .filter((r) => (!b.roomClass || r.roomClass === b.roomClass) && (!b.propertyId || roomProp(r) === b.propertyId))
       .map((r) => {

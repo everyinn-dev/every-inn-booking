@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { dayOf, timeOf, whenOf } from "@/shared/booking-kit/format";
 import { api, copyText } from "@/lib/booking/client";
+import { formatDoorCode } from "@/lib/booking/checkinGuide";
 import type { CheckinGuidePage } from "@/shared/booking-kit/types";
 import GuidePage from "./GuidePage";
 
@@ -118,7 +119,7 @@ export default function CheckinPage() {
             </div>
             <div className="bk-codes">
               {[
-                ["Mã cổng", c.gateCode, "mã cổng"],
+                ["Mã cổng", c.gateCode ? formatDoorCode(c.gateCode) : null, "mã cổng"],
                 ["Phòng", b.roomNumber, "số phòng"],
                 ["Hộp khoá lấy thẻ", c.lockboxCode, "mã hộp khoá"],
                 ["Wifi " + (c.wifiName ?? ""), c.wifiPassword, "mật khẩu wifi"],

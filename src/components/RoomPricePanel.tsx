@@ -76,6 +76,7 @@ interface LiveRoomPrice {
     promotion: LivePromotion | null;
     lines: { code: string; label: string; amount: number }[];
   } | null;
+  planRates?: Record<PlanKey, PromoRatePreview | null> | null;
 }
 
 const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -199,6 +200,7 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
   const quoteLoading = !!criteriaKey && !isCurrent;
   const quoteFailed = isCurrent && liveState?.failed === true;
   const livePrice = isCurrent ? (liveState?.data?.price ?? null) : null;
+  const livePlanRates = isCurrent ? (liveState?.data?.planRates ?? null) : null;
 
   // fallback list-price lines while loading or if Core quote is temporarily unreachable
   const nights = meta.kind === 'dayuse' && date ? Math.max(1, Math.round((Date.parse(`${outDate}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000)) : 1;
@@ -232,15 +234,31 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
   const displayOriginal = activePromo && displaySubtotal != null && displaySubtotal > (displayTotal ?? 0) ? displaySubtotal : previewPromo ? previewPromo.list : null;
   const timeLine = stay ? `Check-in ${atLabel(stay.checkinAt)} – Check-out ${atLabel(stay.checkoutAt)}` : null;
 
-  // promotion stamps for terms popup (Core rules mirrored for display of applicable promo terms)
+  // promotion stamps for terms popup — strictly follow Core's applied promotions for the selected stay
+  const appliedPromoIds = useMemo(() => {
+    if (!activePromo) return null;
+    const ids = activePromo.stack?.length ? activePromo.stack.map((x) => x.id) : activePromo.id ? [activePromo.id] : [];
+    return new Set(ids);
+  }, [activePromo]);
+
   const stamps = useMemo(() => {
     if (!criteria || !stay) return [] as { promo: PublicPromotion; cov: Coverage }[];
+    if (quoteLoading) return [] as { promo: PublicPromotion; cov: Coverage }[];
     const today = todayVn();
+    if (isCurrent && livePrice) {
+      if (!appliedPromoIds || appliedPromoIds.size === 0) return [] as { promo: PublicPromotion; cov: Coverage }[];
+      return promos
+        .filter((promo) => appliedPromoIds.has(promo.id))
+        .map((promo) => ({ promo, cov: promoCoverage(promo, { kind: criteria.kind, date: criteria.date, out: criteria.out, checkinAt: stay.checkinAt, today, promoNightly }) }))
+        .filter((s) => s.cov.state !== 'none')
+        .slice(0, MAX_STAMPS);
+    }
+    if (!quoteFailed) return [] as { promo: PublicPromotion; cov: Coverage }[];
     return promos
       .map((promo) => ({ promo, cov: promoCoverage(promo, { kind: criteria.kind, date: criteria.date, out: criteria.out, checkinAt: stay.checkinAt, today, promoNightly }) }))
       .filter((s) => s.cov.state !== 'none')
       .slice(0, MAX_STAMPS);
-  }, [criteria, stay, promos, promoNightly]);
+  }, [criteria, stay, quoteLoading, isCurrent, livePrice, appliedPromoIds, quoteFailed, promos, promoNightly]);
 
   const whenLabel = criteria
     ? meta.kind === 'overnight'
@@ -273,7 +291,7 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
       : `Thời gian bạn chọn được áp dụng ưu đãi một phần (${cov.qualifying.length}/${cov.nights.length} đêm: ${cov.qualifying.map(dm).join(', ')})`;
 
   const hasPromo = !!activePromo || (!criteria && !!previewPromo);
-  const hintText = hasPromo ? 'Giá sau ưu đãi' : quoteLoading ? 'Đang tính giá…' : livePrice ? 'Giá hệ thống' : 'Giá niêm yết';
+  const hintText = hasPromo ? 'Giá sau ưu đãi' : quoteLoading ? 'Đang tính giá…' : 'Giá niêm yết';
 
   const body = (prefix: string) => (
     <div className="rp-body">
@@ -288,9 +306,10 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
 
       <div className="rp-plans" role="radiogroup" aria-label="Hình thức thuê">
         {PLANS.map((p) => {
-          const pp = promoRates?.[p.key];
-          const planPrice = pp?.final ?? rates[p.key];
-          const planOrig = pp && pp.discount > 0 ? pp.list : null;
+          const pp = criteria ? (isCurrent ? livePlanRates?.[p.key] ?? null : null) : (promoRates?.[p.key] ?? null);
+          const hasPlanDiscount = !!pp && pp.discount > 0 && pp.list > pp.final;
+          const planPrice = hasPlanDiscount ? pp.final : (pp?.list ?? rates[p.key]);
+          const planOrig = hasPlanDiscount ? pp.list : null;
           return (
             <button
               key={p.key}

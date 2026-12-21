@@ -82,6 +82,7 @@ describe("POST /api/guest/room-price", () => {
     assert.equal(data.price.promotion.code, undefined); // never leaks promo code
     assert.equal(typeof data.available, "boolean");
     assert.equal(data.rooms, undefined); // no other room leaks
+    assert.ok(data.planRates && data.planRates.overnight && data.planRates.dayroom && data.planRates.combo3h);
   });
 
   it("validates the room and guests; branch-2 rooms are hidden while BRANCH2 is off", async () => {
@@ -164,6 +165,8 @@ describe("RP-7 / PC-4 room price box (Core promo pricing, book by message)", () 
     assert.match(panel, /Tổng sau ưu đãi/);
     assert.match(panel, /Giá hệ thống tự tính theo ưu đãi, hãy liên hệ Home để kiểm tra lịch trống và giá chính xác nhé\./);
     assert.match(panel, /promoCoverage\(/);
+    assert.match(panel, /livePlanRates/);
+    assert.match(panel, /appliedPromoIds/);
     assert.match(panel, /rp-line-discount/);
     assert.match(panel, /rp-orig/);
     assert.doesNotMatch(panel, /total\s*-\s*discount/);

@@ -84,6 +84,13 @@ export function requestStatusText(status: CheckinRequestStatus): string {
   }
 }
 
+/** Ensure gate / room keypad passcodes end with `#` for display and copy (never double `##`). */
+export function formatDoorCode(code: string): string {
+  const trimmed = code.trim();
+  if (!trimmed) return "";
+  return trimmed.endsWith("#") ? trimmed : `${trimmed}#`;
+}
+
 export const REQUEST_KIND_LABEL: Record<CheckinRequestKind, string> = {
   early_checkin: "Check-in sớm",
   luggage: "Đến sớm gửi đồ",

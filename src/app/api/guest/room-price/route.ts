@@ -35,6 +35,7 @@ export async function POST(req: Request) {
       lateCheckoutHours: 0,
       numGuests: c.guests,
       applyPublicPromotions: true,
+      includePlanRates: true,
       roomClass: room.roomClass,
       ...(room.propertyId ? { propertyId: room.propertyId } : {}),
     });
@@ -69,6 +70,7 @@ export async function POST(req: Request) {
               lines: mine.price.lines,
             }
           : null,
+        planRates: result.planPromoRates?.[roomId] ?? null,
       },
       requestId,
     );

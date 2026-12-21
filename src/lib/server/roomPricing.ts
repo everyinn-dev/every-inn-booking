@@ -53,6 +53,7 @@ export interface RoomPricingContext {
 export function promoBadge(promos: readonly PublicPromotion[], today: string): string | null {
   const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
   const running = promos.filter((p) => {
+    if (typeof p.minNights === "number" && p.minNights > 1) return false;
     if (p.startDate && p.startDate > today) return false;
     if (p.endDate && p.endDate < today) return false;
     if (p.bookingWindowStart && today < p.bookingWindowStart) return false;
