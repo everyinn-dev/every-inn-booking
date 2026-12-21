@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { dayOf, timeOf, whenOf } from "@/shared/booking-kit/format";
 import type { CheckinCodeView, CheckinGuidePage, CheckinKeyPageData } from "@/shared/booking-kit/types";
 import { copyText } from "@/lib/booking/client";
-import { countdownText, nextReveal, REQUEST_KIND_LABEL, requestStatusText } from "@/lib/booking/checkinGuide";
+import { countdownText, formatDoorCode, nextReveal, REQUEST_KIND_LABEL, requestStatusText } from "@/lib/booking/checkinGuide";
 
 type Img = { src: string; alt: string };
 
@@ -361,10 +361,11 @@ export function noteParts(note: string, i: number): { icon: string; title: strin
 
 function CodeTile({ label, v, onCopy, privateNote }: { label: string; v: CheckinCodeView; onCopy: (code: string) => void; privateNote?: boolean }) {
   if (v.visible && v.code) {
+    const displayCode = formatDoorCode(v.code);
     return (
-      <button type="button" className="bk-code" onClick={() => onCopy(v.code!)}>
+      <button type="button" className="bk-code" onClick={() => onCopy(displayCode)}>
         <span>{label}</span>
-        <strong>{v.code}</strong>
+        <strong>{displayCode}</strong>
         <small>Chạm để copy</small>
       </button>
     );

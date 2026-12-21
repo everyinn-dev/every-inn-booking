@@ -31,6 +31,9 @@ describe("promoBadge (room card sticker)", () => {
     // Sunday: hourly excluded, but overnight still discounted → badge stays; hourly-only promo → none
     assert.equal(promoBadge([pct(15, { exclusionRules: [{ days: [0], bookingTypes: ["hourly"] }] })], "2026-12-06"), "-15%");
     assert.equal(promoBadge([pct(15, { applicableBookingTypes: ["hourly"], exclusionRules: [{ days: [0], bookingTypes: ["hourly"] }] })], "2026-12-06"), null);
+    // multi-night promo (e.g. minNights: 3 for -100k) never puts a sticker on a single-night room card
+    assert.equal(promoBadge([amt(100000, { minNights: 3 })], "2026-12-06"), null);
+    assert.equal(promoBadge([amt(100000, { minNights: 3 }), pct(15)], "2026-12-06"), "-15%");
   });
 });
 

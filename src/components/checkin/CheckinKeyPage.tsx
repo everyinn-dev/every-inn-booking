@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { dayOf, timeOf, whenOf } from "@/shared/booking-kit/format";
 import type { CheckinKeyView } from "@/shared/booking-kit/types";
 import { api, copyText } from "@/lib/booking/client";
+import { formatDoorCode } from "@/lib/booking/checkinGuide";
 import GuidePage from "./GuidePage";
 
 export default function CheckinKeyPage({ checkinKey }: { checkinKey: string }) {
@@ -118,7 +119,7 @@ export default function CheckinKeyPage({ checkinKey }: { checkinKey: string }) {
           </div>
           <div className="bk-codes">
             {[
-              ["Mã cổng", c?.gateCode ?? null, "mã cổng"],
+              ["Mã cổng", c?.gateCode ? formatDoorCode(c.gateCode) : null, "mã cổng"],
               ["Hộp khoá lấy thẻ", c?.lockboxCode ?? null, "mã hộp khoá"],
               [`Wifi ${c?.wifiName ?? ""}`, c?.wifiPassword ?? null, "mật khẩu wifi"],
             ].map(([label, v, copyLabel]) => (
