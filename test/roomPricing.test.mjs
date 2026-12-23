@@ -185,7 +185,7 @@ describe("RP-7 / PC-4 room price box (Core promo pricing, book by message)", () 
     }
     const contact = readFileSync(resolve("../src/data/contact.ts"), "utf8");
     assert.doesNotMatch(contact, /premier|Premier|branches/);
-    assert.match(contact, /HOTLINE_TEL = 'tel:\+84906314109'/);
+    assert.match(contact, /HOTLINE_TEL = 'tel:\+84985845514'/);
   });
 
   it("footer: call pill with the right tel: link, Zalo / Messenger / Instagram icons", () => {

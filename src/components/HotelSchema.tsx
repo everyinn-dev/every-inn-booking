@@ -25,7 +25,7 @@ export default function HotelSchema() {
       'https://res.cloudinary.com/everyinn/image/upload/v1785587029/201_mwm5gt.jpg',
       'https://res.cloudinary.com/everyinn/image/upload/v1785586468/new_tyggz1.jpg'
     ],
-    telephone: '+84906314109',
+    telephone: '+84985845514',
     email: 'hi.everyinn@gmail.com',
     priceRange: '314.000₫ - 799.000₫',
     currenciesAccepted: 'VND',

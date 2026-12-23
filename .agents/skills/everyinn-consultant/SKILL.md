@@ -44,7 +44,7 @@ Theo đúng cấu hình gốc của Meta Business Agent:
 | **Vị trí Google Maps** | [`https://maps.app.goo.gl/CV7RM9akRpGEx8Ds8?g_st=ic`](https://maps.app.goo.gl/CV7RM9akRpGEx8Ds8?g_st=ic) |
 | **Website chính thức** | [`https://saigonliving.hi-everyinn.workers.dev/`](https://saigonliving.hi-everyinn.workers.dev/) |
 | **Trang thông tin tổng hợp** | [`https://beacons.ai/everyinn.homestaysg`](https://beacons.ai/everyinn.homestaysg) |
-| **Hotline / Zalo** | **`0906.314.109`** (Khẩn cấp: gọi hotline trong tin nhắn đặt phòng) |
+| **Hotline / Zalo** | **`0985.845.514`** (Khẩn cấp: gọi hotline trong tin nhắn đặt phòng) |
 | **Email** | `hi.everyinn@gmail.com` |
 | **Tài khoản thanh toán** | **MB Bank** (Ngân hàng Quân Đội) · STK: **`0906314109999`** · Chủ TK: **`HO KINH DOANH EVERY INN`** |
 | **Cú pháp chuyển khoản** | `Tên người đặt - Thời gian checkin` (Yêu cầu gửi ảnh bill, CCCD và SĐT để hoàn tất) |

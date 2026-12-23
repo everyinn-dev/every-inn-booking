@@ -39,7 +39,7 @@ Theo quy định thiết lập trực tiếp trên Meta Business Suite:
 | **Google Maps Pin** | [`https://maps.app.goo.gl/CV7RM9akRpGEx8Ds8?g_st=ic`](https://maps.app.goo.gl/CV7RM9akRpGEx8Ds8?g_st=ic) | Vị trí định vị chính xác gửi cho khách và tài xế Grab |
 | **Địa chỉ** | 69/24L1 Nguyễn Công Hoan, Phường Cầu Kiệu, TP.HCM | Trụ sở kinh doanh |
 | **Điểm đón Grab ô tô** | Đầu Hẻm 71/31 Nguyễn Công Hoan (đi bộ 50m vào nhà) | Điểm xuống xe thuận tiện nhất |
-| **Hotline / Zalo** | **`0906314109`** | Hỗ trợ khẩn cấp 24/7 |
+| **Hotline / Zalo** | **`0985845514`** | Hỗ trợ khẩn cấp 24/7 |
 | **Email** | `hi.everyinn@gmail.com` | Tiếp nhận thư và đối soát |
 | **Lịch làm việc** | 24/24 (Tự nhận phòng) | Trực chat: 07:15 - 01:30 sáng hôm sau |
 | **Tài khoản thanh toán** | **MB Bank** (Quân Đội) · STK: **`0906314109999`** | Chủ TK: **`HO KINH DOANH EVERY INN`** |

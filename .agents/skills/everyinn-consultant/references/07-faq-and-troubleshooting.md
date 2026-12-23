@@ -26,7 +26,7 @@ Dưới đây là nguyên bản 10 câu hỏi thường gặp (FAQs) và nội d
 > **Phản hồi chính thức**:  
 > *"Every Inn - 69/24L1 Nguyễn Công Hoan, Phường Cầu Kiệu.  
 > 📌 Vị trí chính xác của home: https://maps.app.goo.gl/CV7RM9akRpGEx8Ds8?g_st=ic  
-> Bạn có thể truy cập trang web https://beacons.ai/everyinn.homestaysg để xem thông tin phòng và liên hệ đặt phòng với hotline: 0906314109."*
+> Bạn có thể truy cập trang web https://beacons.ai/everyinn.homestaysg để xem thông tin phòng và liên hệ đặt phòng với hotline: 0985845514."*
 
 ---
 

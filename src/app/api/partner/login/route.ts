@@ -17,7 +17,7 @@ export async function POST(req: Request) {
     await rateLimit(env, req, "PARTNER_AUTH_RL");
     const b = await readJson(req, 2048);
     const rawLogin = typeof b.phone === "string" ? b.phone.trim().slice(0, 64) : "";
-    // "+84 906 …", "0906.314.109" → "0906314109" (Admin stores staff phones in the local form)
+    // "+84 985 …", "0985.845.514" → "0985845514" (Admin stores staff phones in the local form)
     const login = toVnLocalPhone(rawLogin) ?? rawLogin;
     const password = typeof b.password === "string" ? b.password.slice(0, 256) : "";
     if (!login || !password) throw new BffError(400, "VALIDATION_FAILED", "Nhập số điện thoại và mật khẩu.");

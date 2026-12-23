@@ -38,12 +38,12 @@ const plus = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00+07:00`
 
 export const storefrontDoc = () => ({
   catalogVersion: 3,
-  property: { name: "Every Inn", address: "69/24L1 Nguyễn Công Hoan", hotline: "0906314109" },
+  property: { name: "Every Inn", address: "69/24L1 Nguyễn Công Hoan", hotline: "0985845514" },
   bank: { bankId: "MB", account: "0906314109999", holderName: "HO KINH DOANH EVERY INN" },
   rooms,
   properties: [
-    { id: "prop-01", name: "Every Inn Nguyễn Công Hoan", address: "69/24L1 Nguyễn Công Hoan", hotline: "0906314109" },
-    { id: "prop-02", name: "Every Inn Cầm Bá Thước", address: "34 Cầm Bá Thước", hotline: "0906314109" },
+    { id: "prop-01", name: "Every Inn Nguyễn Công Hoan", address: "69/24L1 Nguyễn Công Hoan", hotline: "0985845514" },
+    { id: "prop-02", name: "Every Inn Cầm Bá Thước", address: "34 Cầm Bá Thước", hotline: "0985845514" },
   ],
   rates: {
     haven: { combo3h: 369000, overnight: 569000, dayroom: 669000, extraHourFee: 60000 },
