@@ -21,6 +21,7 @@ import { getEffectivePrices, getCheapestPrice, PRICE_MANAGER, fmtVND } from '../
 import { branch2Enabled, roomPricingEnabled, webBookingEnabled } from '../../../lib/server/bff';
 import { findRoomPrice, loadRoomPricing, panelPropsFor } from '../../../lib/server/roomPricing';
 import { getSiteOrigin } from '../../../lib/server/siteOrigin';
+import { buildLocaleAlternates } from '../../../i18n/urls';
 
 export const dynamic = "force-dynamic";
 
@@ -51,9 +52,7 @@ export async function generateMetadata({
   return {
     title,
     description,
-    alternates: {
-      canonical: `/room/${room.id}`,
-    },
+    alternates: buildLocaleAlternates(`/room/${room.id}`, 'vi'),
     openGraph: {
       title,
       description,

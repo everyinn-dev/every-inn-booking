@@ -7,6 +7,8 @@
  * Never throws: a Core outage must not break a marketing page.
  */
 import type { PromoRatePreview, PublicPromotion, RoomClass, Storefront, StorefrontCampaign } from "@/shared/booking-kit/types";
+import { DEFAULT_LOCALE, isDayStayOnlyLocale } from "@/i18n/locales";
+import { isDayusePromo } from "@/lib/promoI18n";
 import { bffEnv, branch2Enabled } from "./bff";
 import { gateStorefront, isBranch2Room } from "./branches";
 import { storefront } from "./storefront";
@@ -43,6 +45,8 @@ export interface RoomPricingContext {
   promoNightly: boolean;
   /** PC-3: promotion cards (Admin "Chiến dịch" shown on the landing), in display order */
   campaigns: StorefrontCampaign[];
+  /** MKT-3b: public promotions list for locale-aware dayuse campaign filtering */
+  publicPromotions: PublicPromotion[];
 }
 
 /**
@@ -130,7 +134,40 @@ export function buildRoomPricing(raw: Storefront, branch2On: boolean): RoomPrici
     };
     rooms[room.id]!.badge = promoBadge(rooms[room.id]!.promos, sf.bookingWindow.today);
   }
-  return { rooms, hourly: sf.hourly, overnight: sf.overnight, dayuse: sf.dayuse, bookingWindow: sf.bookingWindow, promoNightly: sf.promoNightly?.enabled === true, campaigns: sf.campaigns ?? [] };
+  return {
+    rooms,
+    hourly: sf.hourly,
+    overnight: sf.overnight,
+    dayuse: sf.dayuse,
+    bookingWindow: sf.bookingWindow,
+    promoNightly: sf.promoNightly?.enabled === true,
+    campaigns: sf.campaigns ?? [],
+    publicPromotions: sf.publicPromotions ?? [],
+  };
+}
+
+/** MKT-3b: Card sticker for a specific locale — non-VI locales consider ONLY dayuse-eligible public promotions. */
+export function promoBadgeForLocale(promos: readonly PublicPromotion[], today: string, locale: string = DEFAULT_LOCALE): string | null {
+  if (!isDayStayOnlyLocale(locale)) return promoBadge(promos, today);
+  const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const running = promos.filter((p) => {
+    if (!isDayusePromo(p)) return false;
+    if (typeof p.minNights === "number" && p.minNights > 1) return false;
+    if (p.startDate && p.startDate > today) return false;
+    if (p.endDate && p.endDate < today) return false;
+    if (p.bookingWindowStart && today < p.bookingWindowStart) return false;
+    if (p.bookingWindowEnd && today > p.bookingWindowEnd) return false;
+    if ((p.blackoutDates ?? []).includes(today)) return false;
+    const days = p.applicableDaysOfWeek ?? [];
+    if (days.length > 0 && !days.includes(dow)) return false;
+    const excluded = (p.exclusionRules ?? []).filter((r) => r.days.includes(dow));
+    return !excluded.some((r) => r.bookingTypes.length === 0 || r.bookingTypes.includes("dayuse"));
+  });
+  const pct = running.filter((p) => p.discountType === "percentage").sort((a, b) => b.discountValue - a.discountValue)[0];
+  if (pct) return `-${pct.discountValue}%`;
+  const amt = running.filter((p) => p.discountType === "fixed_amount").sort((a, b) => b.discountValue - a.discountValue)[0];
+  if (!amt) return null;
+  return amt.discountValue % 1000 === 0 && amt.discountValue < 1_000_000 ? `-${amt.discountValue / 1000}K` : `-${amt.discountValue.toLocaleString("en-US")}₫`;
 }
 
 /** The Core prices of a landing room (Premier: same id; Haven/Signature: same room number). */
@@ -139,9 +176,41 @@ export function findRoomPrice(ctx: RoomPricingContext | null, landing: { id: str
   return ctx.rooms[landing.id] ?? Object.values(ctx.rooms).find((r) => r.roomNumber === landing.roomNumber) ?? null;
 }
 
-/** Props of the room page price panel, or null (→ the page keeps the old static widget). */
-export function panelPropsFor(ctx: RoomPricingContext | null, landing: { id: string; roomNumber: string }, roomLabel: string, bookingOn: boolean) {
+/**
+ * MKT-3b: Locale-aware room pricing view.
+ * - `vi`: cheapest across `combo3h`, `overnight`, `dayroom` (identical to `findRoomPrice`).
+ * - non-VI (`en`, `ko`, `ja`…): STRICTLY Daily Stay (`dayroom` / `dayuse`), hiding hourly & overnight rates and promos.
+ */
+export function findRoomPriceForLocale(
+  ctx: RoomPricingContext | null,
+  landing: { id: string; roomNumber: string },
+  locale: string = DEFAULT_LOCALE,
+): RoomPriceInfo | null {
   const info = findRoomPrice(ctx, landing);
+  if (!ctx || !info || !isDayStayOnlyLocale(locale)) return info;
+  const dayList = info.promoRates.dayroom?.list ?? info.rates.dayroom;
+  const dayFinal = info.promoRates.dayroom?.final ?? info.rates.dayroom;
+  const dayPromos = info.promos.filter(isDayusePromo);
+  return {
+    ...info,
+    rates: { combo3h: null, overnight: null, dayroom: info.rates.dayroom },
+    promoRates: { combo3h: null, overnight: null, dayroom: info.promoRates.dayroom },
+    promos: dayPromos,
+    from: typeof dayFinal === "number" && dayFinal > 0 ? dayFinal : null,
+    fromOriginal: typeof dayList === "number" && typeof dayFinal === "number" && dayList > dayFinal ? dayList : null,
+    badge: promoBadgeForLocale(dayPromos, ctx.bookingWindow.today, locale),
+  };
+}
+
+/** Props of the room page price panel, or null (→ the page keeps the old static widget). */
+export function panelPropsFor(
+  ctx: RoomPricingContext | null,
+  landing: { id: string; roomNumber: string },
+  roomLabel: string,
+  bookingOn: boolean,
+  locale: string = DEFAULT_LOCALE,
+) {
+  const info = findRoomPriceForLocale(ctx, landing, locale);
   if (!ctx || !info) return null;
   return {
     coreRoomId: info.coreRoomId,
@@ -159,6 +228,7 @@ export function panelPropsFor(ctx: RoomPricingContext | null, landing: { id: str
     promoNightly: ctx.promoNightly,
     bookingWindow: { today: ctx.bookingWindow.today, maxDate: ctx.bookingWindow.maxDate },
     bookingOn,
+    locale,
   };
 }
 

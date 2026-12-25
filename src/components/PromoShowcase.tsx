@@ -1,48 +1,64 @@
 "use client";
 /**
- * PC-3: the promotion cards ("Chiến dịch") — everything comes from Booking Core (storefront.campaigns):
- *  - title and content lines: written by the owner in Admin;
- *  - sticker ("-15%"), "đến hết …": from the campaign's promotions;
- *  - "Xem điều khoản": the terms Core generates from the same promotions it prices with.
- * No campaign (or Core unreachable) → nothing is shown: the landing never advertises a promotion of its own.
- * Colours/decoration live in CSS variables + `.promo-deco` so a seasonal overlay can restyle it.
+ * PC-3 / MKT-3b: the promotion cards ("Chiến dịch") — everything comes from Booking Core (storefront.campaigns):
+ *  - Default Vietnamese (`locale === 'vi'`): full campaigns & Core-generated Vietnamese terms;
+ *  - Non-Vietnamese (`locale !== 'vi'`, e.g. `/en`, `/ko`, `/ja`): filtered strictly to Daily Stay (`dayuse`) promotions,
+ *    using Admin's `translations[locale]` (`title` + `lines`) or auto-generated dayuse lines.
  */
-import React, { useCallback, useEffect, useState } from 'react';
-import type { StorefrontCampaign } from '@/shared/booking-kit/types';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type { PublicPromotion, StorefrontCampaign } from '@/shared/booking-kit/types';
+import { DEFAULT_LOCALE, isDayStayOnlyLocale } from '@/i18n/locales';
+import { getDictionary } from '@/i18n/dictionaries';
+import { filterAndLocalizeCampaigns } from '@/lib/promoI18n';
 import { CampaignTermsDialog } from './PromoDetailDialog';
 
-/** "2026-12-14" → "14/12" */
 const fmtDM = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
 const endOf = (ymd: string) => new Date(ymd + 'T23:59:59+07:00');
 
-/** Whole days left including today (1 = last day), or null when it has no end date / already ended. */
 export function daysLeft(endsOn: string | null, now: Date | null): number | null {
   if (!endsOn || !now) return null;
   const ms = endOf(endsOn).getTime() - now.getTime();
   return ms < 0 ? null : Math.ceil(ms / 86_400_000);
 }
 
-function Countdown({ n }: { n: number | null }) {
+function Countdown({ n, locale }: { n: number | null; locale: string }) {
   if (n === null) return null;
-  return <span className={`promo-left ${n <= 7 ? 'is-urgent' : ''}`}>{n === 1 ? 'Hôm nay là ngày cuối' : `Còn ${n} ngày`}</span>;
+  const dict = getDictionary(locale);
+  return <span className={`promo-left ${n <= 7 ? 'is-urgent' : ''}`}>{n === 1 ? dict.promos.lastDay : dict.promos.daysLeft(n)}</span>;
 }
 
-/** `webBooking`: guests can book on the web (WEB_BOOKING_ENABLED) — otherwise only the Home's quote applies promotions. */
-export default function PromoShowcase({ campaigns, section = false, webBooking = false }: { campaigns: StorefrontCampaign[]; section?: boolean; webBooking?: boolean }) {
-  // Computed after mount so server HTML and first client render match (no hydration mismatch).
+export default function PromoShowcase({
+  campaigns,
+  publicPromotions,
+  section = false,
+  webBooking = false,
+  locale = DEFAULT_LOCALE,
+}: {
+  campaigns: StorefrontCampaign[];
+  publicPromotions?: PublicPromotion[];
+  section?: boolean;
+  webBooking?: boolean;
+  locale?: string;
+}) {
+  const dict = getDictionary(locale);
+  const dayOnly = isDayStayOnlyLocale(locale);
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => setNow(new Date()), []);
   const [open, setOpen] = useState<{ c: StorefrontCampaign; trigger: HTMLElement | null } | null>(null);
   const close = useCallback(() => setOpen(null), []);
 
-  // a campaign whose stays start later (e.g. Tết) says "từ 01/01" instead of counting down (VN date)
+  const effectiveCampaigns = useMemo(
+    () => (dayOnly ? filterAndLocalizeCampaigns(campaigns, publicPromotions ?? [], locale) : campaigns),
+    [campaigns, dayOnly, locale, publicPromotions],
+  );
+
   const vnToday = now ? new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10) : null;
   const upcoming = (c: StorefrontCampaign) => !!(c.startDate && vnToday && c.startDate > vnToday);
-  const live = campaigns.filter((c) => c.promotions.length > 0 && (!now || !c.endDate || now <= endOf(c.endDate)));
+  const live = effectiveCampaigns.filter((c) => c.promotions.length > 0 && (!now || !c.endDate || now <= endOf(c.endDate)));
   if (live.length === 0) return null;
 
   const cards = (
-    <div className="promo-showcase" aria-label="Ưu đãi đang diễn ra">
+    <div className="promo-showcase" aria-label={dict.promos.sectionHeading}>
       {live.map((c, i) => {
         const [first, ...rest] = c.lines;
         return (
@@ -67,39 +83,42 @@ export default function PromoShowcase({ campaigns, section = false, webBooking =
                   <span>
                     {upcoming(c) && (
                       <>
-                        từ <strong>{fmtDM(c.startDate!)}</strong>{' '}
+                        {dict.promos.fromDate} <strong>{fmtDM(c.startDate!)}</strong>{' '}
                       </>
                     )}
                     {c.endDate && (
                       <>
-                        đến hết <strong>{fmtDM(c.endDate)}</strong>
+                        {dict.promos.untilDate} <strong>{fmtDM(c.endDate)}</strong>
                       </>
                     )}
                   </span>
-                  {upcoming(c) ? <span className="promo-left">Sắp diễn ra</span> : <Countdown n={daysLeft(c.endDate, now)} />}
+                  {upcoming(c) ? <span className="promo-left">{dayOnly ? dict.promos.upcoming : 'Sắp diễn ra'}</span> : <Countdown n={daysLeft(c.endDate, now)} locale={locale} />}
                 </p>
               )}
               <button type="button" className="promo-more" aria-haspopup="dialog" onClick={(e) => setOpen({ c, trigger: e.currentTarget })}>
-                Xem điều khoản
+                {dayOnly ? dict.promos.viewTerms : 'Xem điều khoản'}
               </button>
             </div>
           </article>
         );
       })}
-      {open && <CampaignTermsDialog campaign={open.c} onClose={close} returnFocus={open.trigger} />}
+      {open && <CampaignTermsDialog campaign={open.c} onClose={close} returnFocus={open.trigger} locale={locale} />}
     </div>
   );
   if (!section) return cards;
-  // Home with per-room prices (no price table): the cards get their own light section above the rooms
   return (
     <section id="uu-dai" className="promo-strip" aria-labelledby="promo-strip-heading">
       <div className="container">
-        <h2 id="promo-strip-heading" className="promo-strip-title">Ưu đãi đang diễn ra</h2>
+        <h2 id="promo-strip-heading" className="promo-strip-title">{dict.promos.sectionHeading}</h2>
         {cards}
         <p className="promo-strip-note">
-          {webBooking
-            ? 'Ưu đãi được hệ thống tự tính trên giá phòng khi xem, đặt trực tuyến hoặc khi Home báo giá.'
-            : 'Giá hệ thống tự tính theo ưu đãi khi xem từng phòng — hãy liên hệ Home để kiểm tra lịch trống và giá chính xác nhé.'}
+          {dayOnly
+            ? webBooking
+              ? dict.promos.noteWebOn
+              : dict.promos.noteWebOff
+            : webBooking
+              ? 'Ưu đãi được hệ thống tự tính trên giá phòng khi xem, đặt trực tuyến hoặc khi Home báo giá.'
+              : 'Giá hệ thống tự tính theo ưu đãi khi xem từng phòng — hãy liên hệ Home để kiểm tra lịch trống và giá chính xác nhé.'}
         </p>
       </div>
     </section>

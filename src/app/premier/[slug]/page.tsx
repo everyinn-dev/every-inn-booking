@@ -13,6 +13,7 @@ import { PremierFeatureList, PremierHighlights, PremierPerk } from '../../../com
 import BranchMap from '../../../components/BranchMap';
 import GoogleReviews from '../../../components/GoogleReviews';
 import GoogleTag from '../../../components/GoogleTag';
+import Branch2Schema from '../../../components/Branch2Schema';
 import FloatingContact from '../../../components/FloatingContact';
 import RoomClassNavBar from '../../../components/RoomClassNavBar';
 import { BRAND_PITCH, BRANCH_CBT } from '../../../data/branches';
@@ -20,6 +21,7 @@ import { PREMIER_COMMON, PREMIER_LOCATION, PREMIER_ROOMS, getPremierRoom } from 
 import { branch2Enabled, roomPricingEnabled, webBookingEnabled } from '../../../lib/server/bff';
 import { findRoomPrice, loadRoomPricing, panelPropsFor } from '../../../lib/server/roomPricing';
 import { getSiteOrigin } from '../../../lib/server/siteOrigin';
+import { buildLocaleAlternates } from '../../../i18n/urls';
 
 /**
  * MP-4b: Premier room page (Every Inn Cầm Bá Thước). Exists ONLY when BRANCH2_ENABLED="true": with the flag off it is
@@ -36,7 +38,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title,
     description: `${room.name} – ${room.shortDesc} ${BRANCH_CBT.name}: ${BRAND_PITCH}`,
-    alternates: { canonical: `/premier/${room.slug}` },
+    alternates: buildLocaleAlternates(`/premier/${room.slug}`, 'vi'),
     openGraph: { title, description: room.shortDesc, url: `${origin}/premier/${room.slug}`, images: [{ url: room.photos[0]!.lg, width: 1280, height: 853, alt: room.name }], type: 'website', locale: 'vi_VN', siteName: 'Every Inn' },
   };
 }
@@ -55,6 +57,7 @@ export default async function PremierRoomPage({ params }: { params: Promise<{ sl
   return (
     <>
       <GoogleTag />
+      <Branch2Schema />
       <Header showSelfBooking={bookingOn} pricesLink={!roomPricingOn} />
       <main id="room-detail-main" className={panel ? 'pre-detail rp-page' : 'pre-detail'}>
         <nav className="breadcrumb" aria-label="Đường dẫn trang">

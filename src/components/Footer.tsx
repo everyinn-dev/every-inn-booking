@@ -3,14 +3,30 @@ import Link from 'next/link';
 import { LOGO_URL } from '@/data/rooms';
 import { BRANCH_CBT, BRANCH_PXL } from '@/data/branches';
 import { HOTLINE, HOTLINE_TEL, IG_URL, MESSENGER_URL, WHATSAPP_URL, ZALO_URL } from '@/data/contact';
+import { DEFAULT_LOCALE, isDayStayOnlyLocale } from '@/i18n/locales';
+import { getDictionary } from '@/i18n/dictionaries';
+import { localeHomePath, localePolicyPath } from '@/i18n/urls';
 import { IgIcon, MessengerIcon, WhatsAppIcon, ZaloIcon } from './Icons';
 
 /** `showBranch2` = BRANCH2_ENABLED (MP-4): the 2nd address renders only when on. */
-export default function Footer({ showSelfBooking = false, showBranch2 = false }: { showSelfBooking?: boolean; showBranch2?: boolean }) {
+export default function Footer({
+  showSelfBooking = false,
+  showBranch2 = false,
+  locale = DEFAULT_LOCALE,
+}: {
+  showSelfBooking?: boolean;
+  showBranch2?: boolean;
+  locale?: string;
+}) {
+  const dict = getDictionary(locale);
+  const dayOnly = isDayStayOnlyLocale(locale);
+  const addrPxl = dict.rooms.branchAddresses[BRANCH_PXL.id] ?? BRANCH_PXL;
+  const addrCbt = dict.rooms.branchAddresses[BRANCH_CBT.id] ?? BRANCH_CBT;
+
   return (
     <footer className="site-footer" role="contentinfo">
       <div className="container footer-inner">
-        <Link href="/" className="logo footer-logo" aria-label="Every Inn – Trang chủ">
+        <Link href={localeHomePath(locale)} className="logo footer-logo" aria-label={dict.nav.homeAria}>
           <img
             src={LOGO_URL}
             alt="Every Inn Logo"
@@ -22,14 +38,14 @@ export default function Footer({ showSelfBooking = false, showBranch2 = false }:
         </Link>
         <p className="footer-tagline">Hotels · Homes · Everything In</p>
         <address className="footer-address">
-          {BRANCH_PXL.name}: {BRANCH_PXL.address}
+          {addrPxl.name}: {addrPxl.address}
         </address>
-        {showBranch2 && <address className="footer-address">{BRANCH_CBT.name}: {BRANCH_CBT.address}</address>}
-        <a className="footer-call" href={HOTLINE_TEL} data-track="phone_click" aria-label={`Gọi Every Inn ${HOTLINE}`}>
+        {showBranch2 && <address className="footer-address">{addrCbt.name}: {addrCbt.address}</address>}
+        <a className="footer-call" href={HOTLINE_TEL} data-track="phone_click" aria-label={`${dict.nav.callAria} ${HOTLINE}`}>
           <strong>
             <span aria-hidden="true">📞</span> {HOTLINE}
           </strong>
-          <small>Bấm để gọi</small>
+          <small>{dayOnly ? dict.footer.tapToCall : 'Bấm để gọi'}</small>
         </a>
         <div className="footer-social" role="group" aria-label="Nhắn tin cho Every Inn">
           <a href={ZALO_URL} target="_blank" rel="noopener noreferrer" data-track="zalo_click" aria-label="Zalo Every Inn">
@@ -46,6 +62,7 @@ export default function Footer({ showSelfBooking = false, showBranch2 = false }:
           </a>
         </div>
         <div className="footer-links">
+          <Link href={localePolicyPath(locale)}>{dict.footer.policyLink}</Link>
           <a
             href="https://www.instagram.com/everyinn.home/"
             target="_blank"
