@@ -1,8 +1,12 @@
 import type { MetadataRoute } from 'next';
+import { getSiteOriginSync } from '../lib/server/siteOrigin';
 
 const PRIVATE = ['/partner', '/nhan-phong'];
 
+export const dynamic = 'force-dynamic';
+
 export default function robots(): MetadataRoute.Robots {
+  const origin = getSiteOriginSync();
   return {
     rules: [
       {
@@ -25,6 +29,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: PRIVATE,
       },
     ],
-    sitemap: 'https://everyinn.vn/sitemap.xml',
+    sitemap: `${origin}/sitemap.xml`,
   };
 }

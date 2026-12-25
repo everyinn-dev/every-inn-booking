@@ -1,21 +1,24 @@
 import React from 'react';
 import { GOOGLE_REVIEWS_SOURCE } from '../data/reviews';
+import { getSiteOriginSync } from '../lib/server/siteOrigin';
 
 export default function HotelSchema() {
+  const origin = getSiteOriginSync();
   const schema = {
     '@context': 'https://schema.org',
     '@type': ['Hotel', 'LodgingBusiness'],
-    '@id': 'https://everyinn.vn/#hotel',
+    '@id': `${origin}/#hotel`,
     name: 'Every Inn - Apartments & Hotel',
     alternateName: [
       'Every Inn',
+      'Every Inn Saigon',
       'Every Inn Phú Nhuận',
       'Every Inn Nguyễn Công Hoan',
       'Every Inn Cầu Kiệu'
     ],
     description:
-      'Every Inn – khách sạn và căn hộ trung tâm, ngay khu Phan Xích Long, sát Quận 1 – Tân Định, đi sân bay chỉ 15 phút. Every Inn Nguyễn Công Hoan: 69/24L1 Nguyễn Công Hoan, Phường Cầu Kiệu (Quận Phú Nhuận cũ), TP.HCM. Tự nhận phòng 24/7. Combo 3H, Qua đêm, Phòng ngày.',
-    url: 'https://everyinn.vn/',
+      'Every Inn – khách sạn và căn hộ trung tâm, ngay khu Phan Xích Long, 5 phút tới Nhà thờ & Chợ Tân Định (Quận 1), ~10 phút tới ga Metro Ba Son, đi sân bay Tân Sơn Nhất ~15 phút. Tự nhận phòng 24/7 có quản gia hỗ trợ, giặt sấy & gửi xe máy miễn phí.',
+    url: `${origin}/`,
     logo: 'https://res.cloudinary.com/everyinn/image/upload/v1788681602/My%20Brand/LOGO_1_wbjveg.png',
     image: [
       'https://res.cloudinary.com/everyinn/image/upload/c_fill,w_1200,h_630,q_80,f_auto/v1785586726/20_sc3x5z.jpg',
@@ -145,7 +148,7 @@ export default function HotelSchema() {
             priceCurrency: 'VND',
             availability: 'https://schema.org/InStock',
             validFrom: '2026-01-01',
-            url: 'https://everyinn.vn/#pricing',
+            url: `${origin}/#rooms`,
           },
           {
             '@type': 'Offer',
@@ -154,7 +157,7 @@ export default function HotelSchema() {
             priceCurrency: 'VND',
             availability: 'https://schema.org/InStock',
             validFrom: '2026-01-01',
-            url: 'https://everyinn.vn/#pricing',
+            url: `${origin}/#rooms`,
           },
           {
             '@type': 'Offer',
@@ -163,7 +166,7 @@ export default function HotelSchema() {
             priceCurrency: 'VND',
             availability: 'https://schema.org/InStock',
             validFrom: '2026-01-01',
-            url: 'https://everyinn.vn/#pricing',
+            url: `${origin}/#rooms`,
           },
         ],
       },
@@ -195,7 +198,7 @@ export default function HotelSchema() {
             priceCurrency: 'VND',
             availability: 'https://schema.org/InStock',
             validFrom: '2026-01-01',
-            url: 'https://everyinn.vn/#pricing',
+            url: `${origin}/#rooms`,
           },
           {
             '@type': 'Offer',
@@ -204,7 +207,7 @@ export default function HotelSchema() {
             priceCurrency: 'VND',
             availability: 'https://schema.org/InStock',
             validFrom: '2026-01-01',
-            url: 'https://everyinn.vn/#pricing',
+            url: `${origin}/#rooms`,
           },
           {
             '@type': 'Offer',
@@ -213,7 +216,7 @@ export default function HotelSchema() {
             priceCurrency: 'VND',
             availability: 'https://schema.org/InStock',
             validFrom: '2026-01-01',
-            url: 'https://everyinn.vn/#pricing',
+            url: `${origin}/#rooms`,
           },
         ],
       },
@@ -229,23 +232,23 @@ export default function HotelSchema() {
         name: 'Every Inn có hỗ trợ nhận phòng tự động 24/7 (Self Check-in) không?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Có. Every Inn áp dụng quy trình tự nhận phòng 24/7 hoàn toàn bằng mã số khóa thông minh (smart lock), khách có thể chủ động nhận phòng bất cứ lúc nào mà không cần qua quầy lễ tân, rất thuận tiện cho các chuyến bay hạ cánh đêm muộn tại Tân Sơn Nhất.',
+          text: 'Có. Every Inn áp dụng quy trình tự nhận phòng 24/7 bằng mã số khóa thông minh (smart lock) và luôn có quản gia hỗ trợ. Giờ tiêu chuẩn Phòng Ngày là nhận phòng 15:00 – trả phòng 12:00 hôm sau.',
         },
       },
       {
         '@type': 'Question',
-        name: 'Every Inn cách sân bay quốc tế Tân Sơn Nhất (SGN) bao xa?',
+        name: 'Every Inn cách sân bay Tân Sơn Nhất (SGN), Tân Định (Quận 1) và ga Metro Ba Son bao xa?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Every Inn tọa lạc tại 69/24L1 Nguyễn Công Hoan, Phường Cầu Kiệu (Phú Nhuận), cách sân bay Tân Sơn Nhất khoảng 5.5 km (khoảng 15 phút đi Grab/taxi) và cách trung tâm Quận 1 khoảng 7-10 phút.',
+          text: 'Từ Every Inn chỉ mất 5 phút tới Nhà thờ & Chợ Tân Định (Quận 1), khoảng 10 phút tới ga Metro Ba Son và khoảng 15 phút ra sân bay Tân Sơn Nhất (SGN), ngay khu phố ẩm thực Phan Xích Long.',
         },
       },
       {
         '@type': 'Question',
-        name: 'Các gói giá thuê phòng tại Every Inn như thế nào?',
+        name: 'Các gói thuê phòng và tiện ích trọn gói tuần/tháng tại Every Inn gồm những gì?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Every Inn cung cấp đa dạng gói linh hoạt: Combo 3 Giờ (từ 288.000đ), Gói Qua Đêm (21:00 - 09:00, từ 468.000đ) và Phòng Ngày (15:00 - 12:00 hôm sau, từ 558.000đ).',
+          text: 'Every Inn có gói linh hoạt theo giờ (Combo 3 Giờ, giá ưu đãi từ 314.000₫), Qua Đêm, Theo Ngày và gói thuê tuần/tháng trọn gói (bao điện nước, Wi-Fi tốc độ cao, giặt sấy tự phục vụ miễn phí có sẵn nước giặt xả, gửi xe máy miễn phí trong sảnh và dọn phòng hằng tuần). Đặt nhiều đêm giảm thêm 10–15%, ưu đãi doanh nghiệp từ 20% (nhắn Zalo/WhatsApp 0985 845 514).',
         },
       },
     ],

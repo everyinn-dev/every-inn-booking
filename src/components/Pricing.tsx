@@ -1,13 +1,12 @@
 "use client";
 import React, { useState } from 'react';
 import { PRICE_MANAGER, EXTRA_HOUR_FEE, getEffectivePrices, getDayName, fmtVND, isSpecialDealActive } from '../data/pricing';
-import { IgIcon } from './Icons';
+import { IgIcon, MessengerIcon, PhoneIcon, WhatsAppIcon, ZaloIcon } from './Icons';
 import CheckinDatePicker from './CheckinDatePicker';
 import PromoShowcase from './PromoShowcase';
 import type { StorefrontCampaign } from '@/shared/booking-kit/types';
 import PriceNotes from './PriceNotes';
-
-const IG_URL = 'https://www.instagram.com/everyinn.home/';
+import { HOTLINE, HOTLINE_TEL, IG_URL, MESSENGER_URL, WHATSAPP_URL, ZALO_URL } from '@/data/contact';
 const VI_DAYS_SHORT = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
 const PRICE_TYPES = [
@@ -164,10 +163,24 @@ export default function Pricing({ showPremier = false, campaigns = [] }: { showP
           <PriceNotes className="is-dark" />
 
           <div className="pc-cta">
-            <a href={IG_URL} target="_blank" rel="noopener noreferrer" className="btn-primary btn-full btn-cta-lg" id="cta-main">
-              <IgIcon /> Nhắn tin đặt phòng ngay
-            </a>
-            <p className="pc-cta-note">Instagram & Tiktok · @everyinn.home</p>
+            <div className="ei-direct-cta-btns" style={{ marginBottom: 12 }}>
+              <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="ei-cta-pill is-whatsapp" data-track="whatsapp_click">
+                <WhatsAppIcon size={17} /> <span>WhatsApp</span>
+              </a>
+              <a href={ZALO_URL} target="_blank" rel="noopener noreferrer" className="ei-cta-pill is-zalo" data-track="zalo_click">
+                <ZaloIcon size={17} /> <span>Zalo</span>
+              </a>
+              <a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer" className="ei-cta-pill is-messenger" data-track="messenger_click">
+                <MessengerIcon size={17} /> <span>Messenger</span>
+              </a>
+              <a href={IG_URL} target="_blank" rel="noopener noreferrer" className="ei-cta-pill" style={{ background: 'linear-gradient(45deg, #f09433, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888)' }} data-track="instagram_click" id="cta-main">
+                <IgIcon /> <span>Instagram</span>
+              </a>
+              <a href={HOTLINE_TEL} className="ei-cta-pill is-phone" style={{ border: '1px solid rgba(255,255,255,0.25)' }} data-track="phone_click">
+                <PhoneIcon size={16} /> <span>Gọi {HOTLINE}</span>
+              </a>
+            </div>
+            <p className="pc-cta-note">Zalo · WhatsApp · Messenger · @everyinn.home</p>
           </div>
         </div>
       </div>

@@ -2,6 +2,8 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { LOGO_URL } from '@/data/rooms';
+import { HOTLINE, HOTLINE_TEL, IG_URL } from '@/data/contact';
+import { PhoneIcon } from './Icons';
 
 /**
  * RP-4: pricesLink=false when room pages carry the prices (ROOM_PRICING_ENABLED) — the home price table is gone.
@@ -72,13 +74,24 @@ export default function Header({ showSelfBooking = false, pricesLink = true, par
               <Link href="/#location" onClick={closeNav}>Vị trí</Link>
               {pricesLink && <Link href="/#pricing" onClick={closeNav}>Bảng giá</Link>}
               {showSelfBooking && <Link href="/checkin" onClick={closeNav}>🔑 Tra cứu check-in</Link>}
+              <a
+                href={HOTLINE_TEL}
+                className="nav-phone"
+                data-track="phone_click"
+                aria-label={`Gọi Every Inn ${HOTLINE}`}
+                onClick={closeNav}
+              >
+                <PhoneIcon size={14} />
+                <span>{HOTLINE}</span>
+              </a>
             </>
           )}
           <a
-            href="https://www.instagram.com/everyinn.home/"
+            href={IG_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="nav-ig"
+            data-track="instagram_click"
             onClick={closeNav}
           >
             Instagram

@@ -11,12 +11,15 @@ import RoomPricePanel from '../../../components/RoomPricePanel';
 import RoomCard from '../../../components/RoomCard';
 import BranchMap from '../../../components/BranchMap';
 import GoogleReviews from '../../../components/GoogleReviews';
+import GoogleTag from '../../../components/GoogleTag';
+import FloatingContact from '../../../components/FloatingContact';
 import { BRAND_PITCH, BRANCH_PXL } from '../../../data/branches';
 import { AreaIcon, GuestsIcon, FloorIcon, BedIcon, CheckIcon } from '../../../components/Icons';
 import { ROOMS, getRoomById, getRoomsByClass } from '../../../data/rooms';
 import { getEffectivePrices, getCheapestPrice, PRICE_MANAGER, fmtVND } from '../../../data/pricing';
 import { roomPricingEnabled, webBookingEnabled } from '../../../lib/server/bff';
 import { findRoomPrice, loadRoomPricing, panelPropsFor } from '../../../lib/server/roomPricing';
+import { getSiteOrigin } from '../../../lib/server/siteOrigin';
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +43,7 @@ export async function generateMetadata({
     };
   }
 
+  const origin = await getSiteOrigin();
   const title = `${room.name} | ${BRANCH_PXL.name} – P.Cầu Kiệu, TP.HCM`;
   const description = `${room.name} – ${room.shortDesc} ${BRAND_PITCH} Tự nhận phòng 24/7. Combo 3H, Qua đêm, Phòng ngày.`;
 
@@ -52,7 +56,7 @@ export async function generateMetadata({
     openGraph: {
       title,
       description,
-      url: `https://everyinn.vn/room/${room.id}`,
+      url: `${origin}/room/${room.id}`,
       images: [
         {
           url: room.images.hero,
@@ -89,7 +93,7 @@ export default async function RoomDetailPage({
   const relatedRooms = getRoomsByClass(room.class).filter((r) => r.id !== room.id);
   const pricing = getEffectivePrices(room.priceClass);
   const carouselImages = room.images.gallery?.length ? room.images.gallery : [room.images.hero];
-  const [bookingOn, roomPricingOn] = await Promise.all([webBookingEnabled(), roomPricingEnabled()]);
+  const [bookingOn, roomPricingOn, origin] = await Promise.all([webBookingEnabled(), roomPricingEnabled(), getSiteOrigin()]);
   // RP-4: this room's own price from Booking Core (null → the static widget below, exactly as before)
   const pricingCtx = roomPricingOn ? await loadRoomPricing() : null;
   const panel = panelPropsFor(pricingCtx, room, room.name, bookingOn);
@@ -99,12 +103,12 @@ export default async function RoomDetailPage({
   const roomSchema = {
     '@context': 'https://schema.org',
     '@type': 'HotelRoom',
-    '@id': `https://everyinn.vn/room/${room.id}#room`,
+    '@id': `${origin}/room/${room.id}#room`,
     name: room.name,
     description: `${room.shortDesc} Tại ${BRANCH_PXL.name}, ${BRANCH_PXL.address} ${BRAND_PITCH}`,
     image: room.images.hero,
     containedInPlace: {
-      '@id': 'https://everyinn.vn/#hotel',
+      '@id': `${origin}/#hotel`,
     },
     occupancy: {
       '@type': 'QuantitativeValue',
@@ -129,7 +133,7 @@ export default async function RoomDetailPage({
       priceCurrency: 'VND',
       price: panel?.rates.overnight ?? pricing.prices.overnight,
       availability: 'https://schema.org/InStock',
-      url: `https://everyinn.vn/room/${room.id}`,
+      url: `${origin}/room/${room.id}`,
     },
   };
 
@@ -141,25 +145,26 @@ export default async function RoomDetailPage({
         '@type': 'ListItem',
         position: 1,
         name: 'Trang chủ',
-        item: 'https://everyinn.vn',
+        item: origin,
       },
       {
         '@type': 'ListItem',
         position: 2,
         name: `Hạng phòng ${room.class}`,
-        item: `https://everyinn.vn/#class-${room.class.toLowerCase()}`,
+        item: `${origin}/#class-${room.class.toLowerCase()}`,
       },
       {
         '@type': 'ListItem',
         position: 3,
         name: room.name,
-        item: `https://everyinn.vn/room/${room.id}`,
+        item: `${origin}/room/${room.id}`,
       },
     ],
   };
 
   return (
     <>
+      <GoogleTag />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(roomSchema) }}
@@ -271,6 +276,7 @@ export default async function RoomDetailPage({
       </main>
 
       <Footer showSelfBooking={bookingOn} />
+      <FloatingContact />
     </>
   );
 }

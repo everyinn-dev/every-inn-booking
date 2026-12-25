@@ -7,7 +7,7 @@
  * ─────────────────────────────────────────────────────────────
  */
 
-import { RoomClassKey } from './pricing';
+import type { RoomClassKey } from './pricing';
 
 // ── Cloudinary configuration ─────────────────────────────────
 export const CLOUDINARY_CLOUD_NAME = 'everyinn';
