@@ -4,7 +4,13 @@ import React, { useEffect, useState } from 'react';
 
 const SHOW_AFTER_PX = 360;
 
-export default function ScrollToTop() {
+export default function ScrollToTop({
+  inline = false,
+  label = 'Lên đầu trang',
+}: {
+  inline?: boolean;
+  label?: string;
+}) {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -21,19 +27,23 @@ export default function ScrollToTop() {
     window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
   };
 
+  if (inline && !visible) {
+    return null;
+  }
+
   return (
     <button
       type="button"
-      className={`scroll-top-btn${visible ? ' is-visible' : ''}`}
+      className={`scroll-top-btn${inline ? ' is-inline-rail' : ''}${visible ? ' is-visible' : ''}`}
       onClick={handleClick}
-      aria-label="Lên đầu trang"
-      title="Lên đầu trang"
+      aria-label={label}
+      title={label}
       aria-hidden={!visible}
       tabIndex={visible ? 0 : -1}
     >
       <svg
-        width="20"
-        height="20"
+        width="19"
+        height="19"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"

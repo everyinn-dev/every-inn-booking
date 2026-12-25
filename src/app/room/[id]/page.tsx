@@ -13,11 +13,12 @@ import BranchMap from '../../../components/BranchMap';
 import GoogleReviews from '../../../components/GoogleReviews';
 import GoogleTag from '../../../components/GoogleTag';
 import FloatingContact from '../../../components/FloatingContact';
+import RoomClassNavBar, { type NavRoomClass } from '../../../components/RoomClassNavBar';
 import { BRAND_PITCH, BRANCH_PXL } from '../../../data/branches';
 import { AreaIcon, GuestsIcon, FloorIcon, BedIcon, CheckIcon } from '../../../components/Icons';
 import { ROOMS, getRoomById, getRoomsByClass } from '../../../data/rooms';
 import { getEffectivePrices, getCheapestPrice, PRICE_MANAGER, fmtVND } from '../../../data/pricing';
-import { roomPricingEnabled, webBookingEnabled } from '../../../lib/server/bff';
+import { branch2Enabled, roomPricingEnabled, webBookingEnabled } from '../../../lib/server/bff';
 import { findRoomPrice, loadRoomPricing, panelPropsFor } from '../../../lib/server/roomPricing';
 import { getSiteOrigin } from '../../../lib/server/siteOrigin';
 
@@ -93,7 +94,7 @@ export default async function RoomDetailPage({
   const relatedRooms = getRoomsByClass(room.class).filter((r) => r.id !== room.id);
   const pricing = getEffectivePrices(room.priceClass);
   const carouselImages = room.images.gallery?.length ? room.images.gallery : [room.images.hero];
-  const [bookingOn, roomPricingOn, origin] = await Promise.all([webBookingEnabled(), roomPricingEnabled(), getSiteOrigin()]);
+  const [bookingOn, roomPricingOn, branch2On, origin] = await Promise.all([webBookingEnabled(), roomPricingEnabled(), branch2Enabled(), getSiteOrigin()]);
   // RP-4: this room's own price from Booking Core (null → the static widget below, exactly as before)
   const pricingCtx = roomPricingOn ? await loadRoomPricing() : null;
   const panel = panelPropsFor(pricingCtx, room, room.name, bookingOn);
@@ -276,6 +277,7 @@ export default async function RoomDetailPage({
       </main>
 
       <Footer showSelfBooking={bookingOn} />
+      <RoomClassNavBar showPremier={branch2On} activeClass={room.class.toLowerCase() as NavRoomClass} />
       <FloatingContact />
     </>
   );

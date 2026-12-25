@@ -125,58 +125,62 @@ function PremierBlock({ prices, originalPrices, badges }: { prices?: FromPrices;
 
 export function SharedValueStrip() {
   return (
-    <div className="ei-perks-panel" aria-label="Tiện ích chung và chính sách đặt phòng trực tiếp">
-      <div className="ei-perks-grid">
-        <div className="ei-perk-card">
-          <h4>📍 Vị trí trung tâm chuẩn xác</h4>
-          <ul>
-            <li><strong>5 phút</strong> tới Nhà thờ &amp; Chợ Tân Định (Quận 1)</li>
-            <li><strong>~10 phút</strong> tới ga Metro Ba Son</li>
-            <li><strong>~15 phút</strong> tới sân bay Tân Sơn Nhất (SGN)</li>
-            <li>Ngay khu phố ẩm thực Phan Xích Long</li>
-          </ul>
-        </div>
-        <div className="ei-perk-card">
-          <h4>✨ Tiện ích chung miễn phí (2 cơ sở)</h4>
-          <ul>
-            <li><strong>Gửi xe máy miễn phí</strong>, an toàn trong sảnh nhà</li>
-            <li><strong>Tự check-in 24/7</strong>, luôn có quản gia hỗ trợ</li>
-            <li><strong>Giặt sấy tự phục vụ miễn phí</strong> (có sẵn nước giặt &amp; xả)</li>
-            <li><strong>Gói tuần &amp; tháng:</strong> bao điện nước, Wi-Fi tốc độ cao &amp; dọn phòng hằng tuần</li>
-          </ul>
-        </div>
-        <div className="ei-perk-card">
-          <h4>💎 Chính sách đặt trực tiếp</h4>
-          <ul>
-            <li>Đặt trực tiếp luôn có <strong>chiết khấu tốt nhất trên giá niêm yết</strong></li>
-            <li>Giảm thêm <strong>10% – 15%</strong> khi đặt nhiều đêm</li>
-            <li>Ưu đãi <strong>công tác doanh nghiệp từ 20%</strong> (có xuất hoá đơn doanh nghiệp)</li>
-            <li>Nhận phòng <strong>15:00</strong> · Trả phòng <strong>12:00</strong> (linh hoạt theo giờ / qua đêm)</li>
-          </ul>
+    <section className="ei-perks-section" aria-label="Tiện ích chung và chính sách đặt phòng trực tiếp">
+      <div className="container">
+        <div className="ei-perks-panel">
+          <div className="ei-perks-grid">
+            <div className="ei-perk-card">
+              <h4>📍 Vị trí trung tâm chuẩn xác</h4>
+              <ul>
+                <li><strong>5 phút</strong> tới Nhà thờ &amp; Chợ Tân Định (Quận 1)</li>
+                <li><strong>~10 phút</strong> tới ga Metro Ba Son</li>
+                <li><strong>~15 phút</strong> tới sân bay Tân Sơn Nhất (SGN)</li>
+                <li>Ngay khu phố ẩm thực Phan Xích Long</li>
+              </ul>
+            </div>
+            <div className="ei-perk-card">
+              <h4>✨ Tiện ích chung miễn phí (2 cơ sở)</h4>
+              <ul>
+                <li><strong>Gửi xe máy miễn phí</strong>, an toàn trong sảnh nhà</li>
+                <li><strong>Tự check-in 24/7</strong>, luôn có quản gia hỗ trợ</li>
+                <li><strong>Giặt sấy tự phục vụ miễn phí</strong> (có sẵn nước giặt &amp; xả)</li>
+                <li><strong>Gói tuần &amp; tháng:</strong> bao điện nước, Wi-Fi tốc độ cao &amp; dọn phòng hằng tuần</li>
+              </ul>
+            </div>
+            <div className="ei-perk-card">
+              <h4>💎 Chính sách đặt trực tiếp</h4>
+              <ul>
+                <li>Đặt trực tiếp luôn có <strong>chiết khấu tốt nhất trên giá niêm yết</strong></li>
+                <li>Giảm thêm <strong>10% – 15%</strong> khi đặt nhiều đêm</li>
+                <li>Ưu đãi <strong>công tác doanh nghiệp từ 20%</strong> (có xuất hoá đơn doanh nghiệp)</li>
+                <li>Nhận phòng <strong>15:00</strong> · Trả phòng <strong>12:00</strong> (linh hoạt theo giờ / qua đêm)</li>
+              </ul>
+            </div>
+          </div>
+          <div className="ei-direct-cta">
+            <p className="ei-direct-cta-lead">Liên hệ trực tiếp để kiểm tra phòng trống &amp; nhận báo giá tuần/tháng hoặc nhiều đêm:</p>
+            <div className="ei-direct-cta-btns">
+              <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="ei-cta-pill is-whatsapp" data-track="whatsapp_click">
+                <WhatsAppIcon size={17} />
+                <span>WhatsApp</span>
+              </a>
+              <a href={ZALO_URL} target="_blank" rel="noopener noreferrer" className="ei-cta-pill is-zalo" data-track="zalo_click">
+                <ZaloIcon size={17} />
+                <span>Zalo</span>
+              </a>
+              <a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer" className="ei-cta-pill is-messenger" data-track="messenger_click">
+                <MessengerIcon size={17} />
+                <span>Messenger</span>
+              </a>
+              <a href={HOTLINE_TEL} className="ei-cta-pill is-phone" data-track="phone_click">
+                <PhoneIcon size={16} />
+                <span>Gọi {HOTLINE}</span>
+              </a>
+            </div>
+          </div>
         </div>
       </div>
-      <div className="ei-direct-cta">
-        <p className="ei-direct-cta-lead">Liên hệ trực tiếp để kiểm tra phòng trống &amp; nhận báo giá tuần/tháng hoặc nhiều đêm:</p>
-        <div className="ei-direct-cta-btns">
-          <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="ei-cta-pill is-whatsapp" data-track="whatsapp_click">
-            <WhatsAppIcon size={17} />
-            <span>WhatsApp</span>
-          </a>
-          <a href={ZALO_URL} target="_blank" rel="noopener noreferrer" className="ei-cta-pill is-zalo" data-track="zalo_click">
-            <ZaloIcon size={17} />
-            <span>Zalo</span>
-          </a>
-          <a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer" className="ei-cta-pill is-messenger" data-track="messenger_click">
-            <MessengerIcon size={17} />
-            <span>Messenger</span>
-          </a>
-          <a href={HOTLINE_TEL} className="ei-cta-pill is-phone" data-track="phone_click">
-            <PhoneIcon size={16} />
-            <span>Gọi {HOTLINE}</span>
-          </a>
-        </div>
-      </div>
-    </div>
+    </section>
   );
 }
 
@@ -191,7 +195,6 @@ export default function Rooms({ showPremier = false, prices, originalPrices, bad
             {showPremier ? 'Ba hạng phòng tại hai chi nhánh cho mọi nhu cầu lưu trú.' : 'Hai hạng phòng cho mọi nhu cầu lưu trú.'}
           </p>
         </div>
-        <SharedValueStrip />
         <div id="rooms-root" aria-live="polite">
           {showPremier && <PremierBlock prices={prices} originalPrices={originalPrices} badges={badges} />}
           {ROOM_CLASSES.map((cls) => (
