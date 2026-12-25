@@ -15,8 +15,8 @@ import { addDays, defaultNightDate, hourlyStarts, todayVn, toStay, vnDate, vnTim
 import { vnd } from '@/shared/booking-kit/format';
 import type { PromoRatePreview, PublicPromotion } from '@/shared/booking-kit/types';
 import { promoCoverage, type Coverage } from '@/lib/promoCoverage';
-import { IG_URL, MESSENGER_URL, ZALO_URL } from '@/data/contact';
-import { IgIcon, MessengerIcon, ZaloIcon } from './Icons';
+import { HOTLINE, HOTLINE_TEL, IG_URL, MESSENGER_URL, WHATSAPP_URL, ZALO_URL } from '@/data/contact';
+import { IgIcon, MessengerIcon, PhoneIcon, WhatsAppIcon, ZaloIcon } from './Icons';
 import PriceNotes from './PriceNotes';
 import PromoDetailDialog, { discountText } from './PromoDetailDialog';
 
@@ -476,19 +476,27 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
           </>
         )}
         <div className="rp-msg">
-          <a className="rp-msg-btn is-ig" href={IG_URL} target="_blank" rel="noopener noreferrer" aria-label="Nhắn Home qua Instagram (mở tab mới)">
-            <IgIcon />
-            <span>Instagram</span>
-          </a>
-          <a className="rp-msg-btn is-zalo" href={ZALO_URL} target="_blank" rel="noopener noreferrer" aria-label="Nhắn Home qua Zalo (mở tab mới)">
+          <a className="rp-msg-btn is-zalo" href={ZALO_URL} target="_blank" rel="noopener noreferrer" data-track="zalo_click" aria-label="Nhắn Home qua Zalo (mở tab mới)">
             <ZaloIcon size={20} />
             <span>Zalo</span>
           </a>
-          <a className="rp-msg-btn is-messenger" href={MESSENGER_URL} target="_blank" rel="noopener noreferrer" aria-label="Nhắn Home qua Messenger (mở tab mới)">
+          <a className="rp-msg-btn is-whatsapp" href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" data-track="whatsapp_click" aria-label="Nhắn Home qua WhatsApp (mở tab mới)">
+            <WhatsAppIcon size={20} />
+            <span>WhatsApp</span>
+          </a>
+          <a className="rp-msg-btn is-messenger" href={MESSENGER_URL} target="_blank" rel="noopener noreferrer" data-track="messenger_click" aria-label="Nhắn Home qua Messenger (mở tab mới)">
             <MessengerIcon size={20} />
             <span>Messenger</span>
           </a>
+          <a className="rp-msg-btn is-ig" href={IG_URL} target="_blank" rel="noopener noreferrer" data-track="instagram_click" aria-label="Nhắn Home qua Instagram (mở tab mới)">
+            <IgIcon />
+            <span>Instagram</span>
+          </a>
         </div>
+        <a className="rp-call-direct" href={HOTLINE_TEL} data-track="phone_click" aria-label={`Gọi trực tiếp Every Inn ${HOTLINE}`}>
+          <PhoneIcon size={15} />
+          <span>Gọi trực tiếp: <strong>{HOTLINE}</strong></span>
+        </a>
         <PriceNotes />
         <span className="rp-soon" aria-disabled="true">
           ⚡ Đặt ngay trên web — sắp ra mắt

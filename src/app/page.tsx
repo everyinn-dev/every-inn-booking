@@ -8,6 +8,8 @@ import GoogleReviews from '../components/GoogleReviews';
 import Location from '../components/Location';
 import Footer from '../components/Footer';
 import HomeBooking from '../components/booking/HomeBooking';
+import GoogleTag from '../components/GoogleTag';
+import FloatingContact from '../components/FloatingContact';
 import { branch2Enabled, loyaltyEnabled, roomPricingEnabled, webBookingEnabled } from '../lib/server/bff';
 import { findRoomPrice, loadRoomPricing } from '../lib/server/roomPricing';
 import { ROOMS } from '../data/rooms';
@@ -32,6 +34,7 @@ export default async function Home() {
   const campaigns = pricingCtx?.campaigns ?? [];
   return (
     <>
+      <GoogleTag />
       <Header showSelfBooking={bookingOn} pricesLink={!roomPricingOn} />
       <Hero pricesLink={!roomPricingOn} />
       {/* LSB-4: omitted completely when WEB_BOOKING_ENABLED=false so prod guests see no self-booking UI */}
@@ -48,6 +51,7 @@ export default async function Home() {
       {/* RP-4: with ROOM_PRICING_ENABLED each room page shows its own price; the table stays for prod (flag off) */}
       {!roomPricingOn && <Pricing showPremier={branch2On} campaigns={campaigns} />}
       <Footer showSelfBooking={bookingOn} showBranch2={branch2On} />
+      <FloatingContact />
     </>
   );
 }

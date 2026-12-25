@@ -175,9 +175,12 @@ describe("RP-7 / PC-4 room price box (Core promo pricing, book by message)", () 
     assert.doesNotMatch(panel, /discountValue\s*\/\s*100/);
   });
 
-  it("CTA = Instagram / Zalo / Messenger in a new tab, the shared contacts and the price notes", () => {
-    for (const name of ["IG_URL", "ZALO_URL", "MESSENGER_URL"]) assert.match(panel, new RegExp(`href=\\{${name}\\} target="_blank" rel="noopener noreferrer"`), name);
-    assert.match(panel, /import \{ IG_URL, MESSENGER_URL, ZALO_URL \} from '@\/data\/contact'/);
+  it("CTA = Zalo / WhatsApp / Messenger / Instagram in a new tab, direct hotline call, shared contacts and price notes", () => {
+    for (const name of ["ZALO_URL", "WHATSAPP_URL", "MESSENGER_URL", "IG_URL"]) {
+      assert.match(panel, new RegExp(`href=\\{${name}\\} target="_blank" rel="noopener noreferrer"`), name);
+    }
+    assert.match(panel, /href=\{HOTLINE_TEL\}/);
+    assert.match(panel, /import \{ HOTLINE, HOTLINE_TEL, IG_URL, MESSENGER_URL, WHATSAPP_URL, ZALO_URL \} from '@\/data\/contact'/);
     assert.match(panel, /<PriceNotes \/>/);
     assert.match(panel, /Đặt ngay trên web — sắp ra mắt/);
     for (const rel of ["../src/components/RoomBookingWidget.tsx", "../src/components/Pricing.tsx"]) {
@@ -186,13 +189,14 @@ describe("RP-7 / PC-4 room price box (Core promo pricing, book by message)", () 
     const contact = readFileSync(resolve("../src/data/contact.ts"), "utf8");
     assert.doesNotMatch(contact, /premier|Premier|branches/);
     assert.match(contact, /HOTLINE_TEL = 'tel:\+84985845514'/);
+    assert.match(contact, /WHATSAPP_URL = 'https:\/\/wa\.me\/84985845514\?text=/);
   });
 
-  it("footer: call pill with the right tel: link, Zalo / Messenger / Instagram icons", () => {
+  it("footer: call pill with the right tel: link, Zalo / WhatsApp / Messenger / Instagram icons", () => {
     const footer = readFileSync(resolve("../src/components/Footer.tsx"), "utf8");
     assert.match(footer, /href=\{HOTLINE_TEL\}/);
     assert.match(footer, /Bấm để gọi/);
     assert.doesNotMatch(footer, /tel:\+840/);
-    for (const name of ["ZALO_URL", "MESSENGER_URL", "IG_URL"]) assert.match(footer, new RegExp(`href=\\{${name}\\}`), name);
+    for (const name of ["ZALO_URL", "WHATSAPP_URL", "MESSENGER_URL", "IG_URL"]) assert.match(footer, new RegExp(`href=\\{${name}\\}`), name);
   });
 });

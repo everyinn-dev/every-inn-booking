@@ -176,9 +176,11 @@ describe("production gating invariants", () => {
     assert.match(page, /if \(!branch2On\) notFound\(\);/);
     assert.doesNotMatch(page, /generateStaticParams/);
     // the flag check comes before anything about the room is read
-    assert.ok(page.indexOf("if (!branch2On) notFound();") < page.indexOf("getPremierRoom(slug);\n  if (!room)"));
+    const branchGuardIdx = page.search(/if \(!branch2On\) notFound\(\);/);
+    const roomReadIdx = page.search(/getPremierRoom\(slug\);\r?\n\s*if \(!room\)/);
+    assert.ok(branchGuardIdx !== -1 && roomReadIdx !== -1 && branchGuardIdx < roomReadIdx);
     const headers = readFileSync(resolve("../public/_headers"), "utf8");
-    assert.match(headers, /\/rooms\/\*\n  Cache-Control: public, max-age=2592000/);
+    assert.match(headers, /\/rooms\/\*\r?\n  Cache-Control: public, max-age=2592000/);
     for (const slug of ["s00", "s01", "s02", "s03"]) {
       assert.ok(existsSync(resolve(`../public/rooms/premier/${slug}/01-720.webp`)), slug);
       assert.ok(existsSync(resolve(`../public/rooms/premier/${slug}/01-1280.webp`)), slug);

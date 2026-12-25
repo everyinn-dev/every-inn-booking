@@ -10,11 +10,10 @@ import {
   fmtVND,
   isSpecialDealActive,
 } from '../data/pricing';
-import { IgIcon } from './Icons';
+import { IgIcon, MessengerIcon, PhoneIcon, WhatsAppIcon, ZaloIcon } from './Icons';
 import CheckinDatePicker from './CheckinDatePicker';
 import PriceNotes from './PriceNotes';
-
-const IG_URL = 'https://www.instagram.com/everyinn.home/';
+import { HOTLINE, HOTLINE_TEL, IG_URL, MESSENGER_URL, WHATSAPP_URL, ZALO_URL } from '../data/contact';
 
 const PRICE_TYPES = [
   { key: 'combo3h', label: 'Combo 3H', note: '' },
@@ -125,17 +124,29 @@ export default function RoomBookingWidget({ priceClass }: RoomBookingWidgetProps
 
         <PriceNotes />
 
-        <a
-          href={IG_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn-primary btn-full"
-          id="cta-book"
-        >
-          <IgIcon />
-          <span>Nhắn tin đặt phòng</span>
+        <div className="rp-msg" style={{ marginTop: 12 }}>
+          <a className="rp-msg-btn is-zalo" href={ZALO_URL} target="_blank" rel="noopener noreferrer" data-track="zalo_click">
+            <ZaloIcon size={20} />
+            <span>Zalo</span>
+          </a>
+          <a className="rp-msg-btn is-whatsapp" href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" data-track="whatsapp_click">
+            <WhatsAppIcon size={20} />
+            <span>WhatsApp</span>
+          </a>
+          <a className="rp-msg-btn is-messenger" href={MESSENGER_URL} target="_blank" rel="noopener noreferrer" data-track="messenger_click">
+            <MessengerIcon size={20} />
+            <span>Messenger</span>
+          </a>
+          <a className="rp-msg-btn is-ig" href={IG_URL} target="_blank" rel="noopener noreferrer" data-track="instagram_click" id="cta-book">
+            <IgIcon />
+            <span>Instagram</span>
+          </a>
+        </div>
+        <a className="rp-call-direct" href={HOTLINE_TEL} data-track="phone_click">
+          <PhoneIcon size={15} />
+          <span>Gọi trực tiếp: <strong>{HOTLINE}</strong></span>
         </a>
-        <p className="booking-sub">Instagram & Tiktok · @everyinn.home</p>
+        <p className="booking-sub">Zalo · WhatsApp · Messenger · @everyinn.home</p>
       </div>
     </aside>
   );

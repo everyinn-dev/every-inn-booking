@@ -21,9 +21,9 @@ export interface BranchInfo {
   mapNote?: string;
 }
 
-/** One line every page can reuse (owner 2026-11-30): what Every Inn is and where. */
+/** One line every page can reuse (owner 2026-11-30; updated MKT-1): what Every Inn is and where. */
 export const BRAND_PITCH =
-  'Khách sạn và căn hộ trung tâm, ngay khu Phan Xích Long, sát Quận 1 – Tân Định, đi sân bay chỉ 15 phút.';
+  'Khách sạn và căn hộ trung tâm, ngay khu Phan Xích Long, sát Quận 1 – Tân Định (5 phút), ga Metro Ba Son (~10 phút), đi sân bay chỉ 15 phút.';
 
 export const BRANCH_PXL: BranchInfo = {
   id: "prop-01",

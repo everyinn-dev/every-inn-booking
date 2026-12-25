@@ -30,12 +30,20 @@ export interface BffEnv {
   ADMIN_PUBLIC_URL?: string;
   /** PTN-P: 5/min per IP — partner login */
   PARTNER_AUTH_RL?: RateLimit;
+  /** MKT-1/MKT-2: canonical origin for metadata/SEO & Google Ads / GA4 measurement IDs (prod only; empty on dev) */
+  SITE_ORIGIN?: string;
+  GOOGLE_ADS_ID?: string;
+  GOOGLE_ADS_PAGEVIEW_SEND_TO?: string;
+  GA4_MEASUREMENT_ID?: string;
 }
 
 let testEnv: BffEnv | null = null;
 /** Unit tests inject fake bindings (no OpenNext runtime). */
 export function setBffTestEnv(env: BffEnv | null) {
   testEnv = env;
+}
+export function peekBffTestEnv(): BffEnv | null {
+  return testEnv;
 }
 
 export async function bffEnv(): Promise<BffEnv> {

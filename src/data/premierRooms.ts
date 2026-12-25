@@ -77,8 +77,9 @@ export const PREMIER_HIGHLIGHTS: PremierFeature[] = [
 ];
 
 export const PREMIER_LOCATION: PremierFeature[] = [
-  { icon: 'plane', label: 'Sân bay ~15 phút' },
-  { icon: 'pin', label: 'Tân Định < 10 phút' },
+  { icon: 'pin', label: '5 phút Tân Định (Quận 1)' },
+  { icon: 'street', label: '~10 phút ga Metro Ba Son' },
+  { icon: 'plane', label: '~15 phút sân bay Tân Sơn Nhất' },
   { icon: 'car', label: 'Ô tô đón tận cửa' },
 ];
 

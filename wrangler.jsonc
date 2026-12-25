@@ -61,7 +61,12 @@
 		// CI-2: /nhan-phong/<key> for EVERY booking (not only web / partner ones). Prod "false" until the owner approves.
 		"CHECKIN_LINK_ENABLED": "true",
 		// PTN-P: "Thu nhập ↗" link (Admin partner portal /partner/income)
-		"ADMIN_PUBLIC_URL": "https://everyinn-admin.hi-everyinn.workers.dev"
+		"ADMIN_PUBLIC_URL": "https://everyinn-admin.hi-everyinn.workers.dev",
+		// MKT-1/MKT-2: canonical public origin (flip to https://everyinn.vn when custom domain is attached) & Google Ads/GA4 tags (prod only)
+		"SITE_ORIGIN": "https://saigonliving.hi-everyinn.workers.dev",
+		"GOOGLE_ADS_ID": "AW-18651590715",
+		"GOOGLE_ADS_PAGEVIEW_SEND_TO": "AW-18651590715/HpezCPuV5tIdELvg4r1F",
+		"GA4_MEASUREMENT_ID": ""
 	},
 	// Workers Rate Limiting (per IP, short windows; long windows live in agent-core D1 — D4)
 	"ratelimits": [
@@ -90,7 +95,11 @@
 				"ROOM_PRICING_ENABLED": "true",
 				"PARTNER_BOOKING_ENABLED": "true",
 				"CHECKIN_LINK_ENABLED": "true",
-				"ADMIN_PUBLIC_URL": "https://everyinn-admin-dev.hi-everyinn.workers.dev"
+				"ADMIN_PUBLIC_URL": "https://everyinn-admin-dev.hi-everyinn.workers.dev",
+				"SITE_ORIGIN": "https://saigonliving-dev.hi-everyinn.workers.dev",
+				"GOOGLE_ADS_ID": "",
+				"GOOGLE_ADS_PAGEVIEW_SEND_TO": "",
+				"GA4_MEASUREMENT_ID": ""
 			},
 			"ratelimits": [
 				{ "name": "SEARCH_RL", "namespace_id": "4201", "simple": { "limit": 30, "period": 60 } },

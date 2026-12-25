@@ -3196,9 +3196,9 @@ ul {
   margin: 0; font-size: var(--fz-xs); font-weight: 500; line-height: 1.45;
   color: #7c2d12;
 }
-.rp-msg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rp-msg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .rp-msg-btn {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 60px; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 56px; min-width: 0;
   border-radius: 12px; color: var(--c-white); text-decoration: none; font-size: var(--fz-xs); font-weight: 600;
   transition: filter var(--duration) var(--ease), transform var(--duration) var(--ease);
 }
@@ -3207,7 +3207,16 @@ ul {
 .rp-msg-btn svg { width: 22px; height: 22px; }
 .rp-msg-btn.is-ig { background: linear-gradient(45deg, #f09433, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888); }
 .rp-msg-btn.is-zalo { background: #0068ff; }
+.rp-msg-btn.is-whatsapp { background: #1fa855; }
 .rp-msg-btn.is-messenger { background: linear-gradient(45deg, #0099ff, #a033ff 60%, #ff5280); }
+.rp-call-direct {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px;
+  padding: 8px 14px; border-radius: 10px; border: 1px solid var(--c-gray-200); background: var(--c-gray-50);
+  color: var(--c-black); font-size: var(--fz-sm); text-decoration: none;
+  transition: border-color var(--duration) var(--ease), background-color var(--duration) var(--ease);
+}
+.rp-call-direct:hover { border-color: var(--c-accent); background: var(--c-white); }
+.rp-call-direct:focus-visible { outline: 2px solid var(--c-black); outline-offset: 2px; }
 .rp-soon {
   align-self: center; display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; border-radius: 999px;
   background: var(--c-gray-100); color: var(--c-gray-600); font-size: var(--fz-xs); cursor: default; user-select: none;
@@ -3501,5 +3510,234 @@ ul {
   }
   .scroll-top-btn:hover {
     transform: none;
+  }
+}
+
+/* ================================================================
+   MKT-1: Header Hotline, Homepage Shared Perks Strip, Class Pillars
+   & Floating Quick-Contact Bar (Mobile-first, zero CLS)
+   ================================================================ */
+.nav-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(196, 161, 115, 0.55);
+  background: rgba(196, 161, 115, 0.1);
+  color: var(--c-black) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.2px !important;
+  text-transform: none !important;
+  white-space: nowrap;
+}
+.nav-phone:hover {
+  background: var(--c-black);
+  border-color: var(--c-black);
+  color: var(--c-white) !important;
+}
+
+.ei-perks-panel {
+  margin: 0 0 var(--sp-md);
+  padding: 18px 16px;
+  border-radius: 18px;
+  background: var(--c-white);
+  border: 1px solid var(--c-gray-200);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.04);
+}
+.ei-perks-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+.ei-perk-card {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--c-gray-50);
+  border: 1px solid var(--c-gray-200);
+}
+.ei-perk-card h4 {
+  margin: 0 0 8px;
+  font-size: var(--fz-base);
+  font-weight: 700;
+  color: var(--c-black);
+}
+.ei-perk-card ul {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: var(--fz-sm);
+  line-height: 1.5;
+  color: var(--c-gray-600);
+}
+.ei-perk-card li {
+  position: relative;
+  padding-left: 14px;
+}
+.ei-perk-card li::before {
+  content: '•';
+  position: absolute;
+  left: 0;
+  color: #8a6a3f;
+  font-weight: 700;
+}
+.ei-perk-card strong {
+  color: var(--c-black);
+  font-weight: 600;
+}
+
+.ei-direct-cta {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--c-gray-200);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  text-align: center;
+}
+.ei-direct-cta-lead {
+  margin: 0;
+  font-size: var(--fz-sm);
+  font-weight: 500;
+  color: var(--c-gray-600);
+}
+.ei-direct-cta-btns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+.ei-cta-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: var(--fz-sm);
+  font-weight: 600;
+  color: var(--c-white);
+  text-decoration: none;
+  transition: filter var(--duration) var(--ease), transform var(--duration) var(--ease);
+}
+.ei-cta-pill:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  color: var(--c-white);
+}
+.ei-cta-pill:focus-visible {
+  outline: 2px solid var(--c-black);
+  outline-offset: 2px;
+}
+.ei-cta-pill.is-whatsapp { background: #1fa855; }
+.ei-cta-pill.is-zalo { background: #0068ff; }
+.ei-cta-pill.is-messenger { background: linear-gradient(45deg, #0099ff, #a033ff 60%, #ff5280); }
+.ei-cta-pill.is-phone { background: var(--c-black); }
+
+.ei-class-pillars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ei-class-pillars--premier {
+  margin: 0 0 var(--sp-sm);
+}
+.ei-class-pillars li {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--c-white);
+  border: 1px solid rgba(196, 161, 115, 0.45);
+  font-size: var(--fz-xs);
+  font-weight: 500;
+  color: var(--c-black);
+  line-height: 1.4;
+}
+
+.ei-float-contact {
+  position: fixed;
+  left: 12px;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  z-index: 55;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--c-gray-200);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  max-width: calc(100vw - 80px);
+}
+.ei-fc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-white);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: filter var(--duration) var(--ease), transform var(--duration) var(--ease);
+}
+.ei-fc-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  color: var(--c-white);
+}
+.ei-fc-btn:focus-visible {
+  outline: 2px solid var(--c-black);
+  outline-offset: 2px;
+}
+.ei-fc-btn.is-whatsapp { background: #1fa855; }
+.ei-fc-btn.is-zalo { background: #0068ff; }
+.ei-fc-btn.is-messenger { background: linear-gradient(45deg, #0099ff, #a033ff 60%, #ff5280); }
+.ei-fc-btn.is-phone { background: var(--c-black); }
+.ei-fc-phone-full { display: none; }
+.ei-fc-phone-short { display: inline; }
+
+@media (max-width: 420px) {
+  .ei-fc-hide-xs { display: none; }
+  .ei-fc-btn { padding: 0 9px; }
+}
+
+@media (max-width: 1023px) {
+  body:has(.rp-bar) .ei-float-contact {
+    bottom: calc(86px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (min-width: 640px) {
+  .ei-perks-panel { padding: 22px 24px; }
+  .ei-float-contact { left: 20px; bottom: 22px; gap: 8px; padding: 7px; }
+  .ei-fc-btn { min-height: 40px; padding: 0 13px; font-size: var(--fz-xs); }
+  .ei-fc-phone-full { display: inline; }
+  .ei-fc-phone-short { display: none; }
+}
+
+@media (min-width: 900px) {
+  .ei-perks-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ei-direct-cta {
+    flex-direction: row;
+    justify-content: space-between;
+    text-align: left;
+  }
+  .ei-direct-cta-btns {
+    width: auto;
+    justify-content: flex-end;
   }
 }
