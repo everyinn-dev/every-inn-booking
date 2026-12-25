@@ -1,18 +1,22 @@
 import React from 'react';
 import { PremierIcon } from './PremierIcons';
 import { PREMIER_HIGHLIGHTS, PREMIER_PERK, type PremierFeature } from '../data/premierRooms';
+import { DEFAULT_LOCALE, isDayStayOnlyLocale } from '@/i18n/locales';
+import { getDictionary } from '@/i18n/dictionaries';
 
 /** MP-4c: the one highlighted perk (day stays: free early check-in or late check-out up to 2 h). */
-export function PremierPerk({ compact = false }: { compact?: boolean }) {
+export function PremierPerk({ compact = false, locale = DEFAULT_LOCALE }: { compact?: boolean; locale?: string }) {
+  const dayOnly = isDayStayOnlyLocale(locale);
+  const perk = dayOnly ? getDictionary(locale).rooms.premierPerk : PREMIER_PERK;
   return (
     <div className={`pre-perk${compact ? ' is-compact' : ''}`} role="note">
       <span className="pre-perk-icon">
         <PremierIcon name="gift" size={22} />
       </span>
       <div>
-        <p className="pre-perk-title">{PREMIER_PERK.title}</p>
-        <p className="pre-perk-text">{PREMIER_PERK.text}</p>
-        <p className="pre-perk-note">{PREMIER_PERK.note}</p>
+        <p className="pre-perk-title">{perk.title}</p>
+        <p className="pre-perk-text">{perk.text}</p>
+        <p className="pre-perk-note">{perk.note}</p>
       </div>
     </div>
   );
@@ -38,10 +42,12 @@ export function PremierFeatureList({ items, variant = 'grid', withNotes = false 
 }
 
 /** MP-4c: the three Premier highlights (car pick-up, partner car park, own kitchen) as large icon tiles. */
-export function PremierHighlights({ className }: { className?: string }) {
+export function PremierHighlights({ className, locale = DEFAULT_LOCALE }: { className?: string; locale?: string }) {
+  const dayOnly = isDayStayOnlyLocale(locale);
+  const items = dayOnly ? getDictionary(locale).rooms.premierHighlights : PREMIER_HIGHLIGHTS;
   return (
-    <ul className={`pre-hl${className ? ` ${className}` : ''}`} aria-label="Điểm nổi bật Premier">
-      {PREMIER_HIGHLIGHTS.map((f) => (
+    <ul className={`pre-hl${className ? ` ${className}` : ''}`} aria-label={dayOnly ? 'Premier highlights' : 'Điểm nổi bật Premier'}>
+      {items.map((f) => (
         <li key={f.label} className="pre-hl-item">
           <span className="pre-hl-icon">
             <PremierIcon name={f.icon} size={28} />

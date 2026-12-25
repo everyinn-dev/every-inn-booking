@@ -10,6 +10,8 @@ import {
   fmtVND,
   isSpecialDealActive,
 } from '../data/pricing';
+import { DEFAULT_LOCALE, formatMoney, isDayStayOnlyLocale } from '@/i18n/locales';
+import { getDictionary } from '@/i18n/dictionaries';
 import { IgIcon, MessengerIcon, PhoneIcon, WhatsAppIcon, ZaloIcon } from './Icons';
 import CheckinDatePicker from './CheckinDatePicker';
 import PriceNotes from './PriceNotes';
@@ -19,17 +21,21 @@ const PRICE_TYPES = [
   { key: 'combo3h', label: 'Combo 3H', note: '' },
   { key: 'overnight', label: 'Qua đêm', note: '21h – 9h (hoặc 22h-10h/ 23h - 11h)/ 24h - 12h' },
   { key: 'dayroom', label: 'Phòng ngày', note: '15h – 12h' },
-];
+] as const;
 
 const VI_DAYS_SHORT = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+const EN_DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 interface RoomBookingWidgetProps {
   priceClass: RoomClassKey;
+  locale?: string;
 }
 
-export default function RoomBookingWidget({ priceClass }: RoomBookingWidgetProps) {
+export default function RoomBookingWidget({ priceClass, locale = DEFAULT_LOCALE }: RoomBookingWidgetProps) {
   const [mounted, setMounted] = useState(false);
   const [date, setDate] = useState<Date>(new Date());
+  const dayOnly = isDayStayOnlyLocale(locale);
+  const dict = getDictionary(locale);
 
   useEffect(() => {
     setMounted(true);
@@ -45,8 +51,62 @@ export default function RoomBookingWidget({ priceClass }: RoomBookingWidgetProps
   const result = getEffectivePrices(priceClass, date);
   const dayName = getDayName(date);
   const dayShort = VI_DAYS_SHORT[date.getDay()];
+  const enDayShort = EN_DAYS_SHORT[date.getDay()];
   const isToday = todayStr === dateStr;
   const { specialDeal } = PRICE_MANAGER;
+
+  if (dayOnly) {
+    const p = result.prices.dayroom;
+    const orig = result.original?.dayroom;
+    const diff = orig && orig !== p;
+    return (
+      <aside className="right-sidebar" aria-label={dict.pricePanel.bookTitle}>
+        <div className="booking-widget">
+          <h3 className="bw-title">{dict.pricePanel.bookTitle}</h3>
+          <div className="rp-daystay-chip" style={{ marginBottom: 12 }}>
+            {dict.pricePanel.dailyStayBadge}
+          </div>
+          <div className="bw-status neutral">
+            {mounted ? `Daily rate · ${isToday ? `Today (${enDayShort})` : `${dateStr} (${enDayShort})`}` : 'Standard daily rate'}
+          </div>
+          <div className="bw-prices">
+            <div className="bw-price-row">
+              <div className="bw-price-label">
+                <span>Daily Stay</span>
+                <span className="bw-note">Check-in 15:00 – Check-out 12:00</span>
+              </div>
+              <div className="bw-price-val">
+                {diff && <span className="bw-orig">{formatMoney(orig, locale)}</span>}
+                <span className="bw-final">{formatMoney(p, locale)}</span>
+                {diff && <span className="bw-badge">{result.badgeText}</span>}
+              </div>
+            </div>
+          </div>
+
+          <PriceNotes locale={locale} />
+
+          <a className="rp-msg-btn is-whatsapp rp-msg-primary-wa" href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" data-track="whatsapp_click" style={{ marginTop: 12 }}>
+            <WhatsAppIcon size={20} />
+            <span>{dict.pricePanel.primaryWhatsappCta}</span>
+          </a>
+          <div className="rp-msg" style={{ marginTop: 8 }}>
+            <a className="rp-msg-btn is-messenger" href={MESSENGER_URL} target="_blank" rel="noopener noreferrer" data-track="messenger_click">
+              <MessengerIcon size={20} />
+              <span>Messenger</span>
+            </a>
+            <a className="rp-msg-btn is-ig" href={IG_URL} target="_blank" rel="noopener noreferrer" data-track="instagram_click">
+              <IgIcon />
+              <span>Instagram</span>
+            </a>
+          </div>
+          <a className="rp-call-direct" href={HOTLINE_TEL} data-track="phone_click" style={{ marginTop: 8 }}>
+            <PhoneIcon size={15} />
+            <span>{dict.pricePanel.directCallPrefix}: <strong>{HOTLINE}</strong></span>
+          </a>
+        </div>
+      </aside>
+    );
+  }
 
   return (
     <aside className="right-sidebar" aria-label="Đặt phòng">

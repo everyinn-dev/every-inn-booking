@@ -1,20 +1,29 @@
 'use client';
 /**
- * RP-7: the terms of one public promotion ("Xem chi tiết" on a promotion stamp). Centred dialog on desktop / tablet,
- * bottom sheet on phones; rendered into <body> so it stacks above the room price sheet. Esc or the backdrop closes it,
- * the page does not scroll behind it and focus goes back to the button that opened it. Absent terms are omitted.
+ * RP-7 / MKT-3b: the terms of one public promotion ("Xem chi tiết" on a promotion stamp). Centred dialog on desktop / tablet,
+ * bottom sheet on phones; rendered into <body> so it stacks above the room price sheet.
+ * On non-VI locales (`locale !== 'vi'`), shows strictly Daily Stay (`dayuse`, 15:00 – 12:00) localized copy & terms.
  */
 import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { PublicPromotion, StorefrontCampaign } from '@/shared/booking-kit/types';
 import { KIND_LABEL, vnd } from '@/shared/booking-kit/format';
+import { DEFAULT_LOCALE, formatMoney, isDayStayOnlyLocale } from '@/i18n/locales';
+import { getDictionary } from '@/i18n/dictionaries';
+import {
+  localizedDiscountBadge,
+  localizedDiscountSummary,
+  localizePromoDescription,
+  localizePromoName,
+  localizePromoTermsRows,
+} from '@/lib/promoI18n';
 
 const DOW_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const DOW_LABEL = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
-export function discountText(p: PublicPromotion): string {
-  return p.discountType === 'percentage' ? `−${p.discountValue}%` : `−${vnd(p.discountValue)}`;
+export function discountText(p: PublicPromotion, locale: string = DEFAULT_LOCALE): string {
+  return localizedDiscountBadge(p, locale);
 }
 
 function period(from?: string | null, to?: string | null): string | null {
@@ -24,7 +33,7 @@ function period(from?: string | null, to?: string | null): string | null {
   return null;
 }
 
-function terms(p: PublicPromotion): { label: string; value: string }[] {
+function termsVi(p: PublicPromotion): { label: string; value: string }[] {
   const rows: { label: string; value: string }[] = [];
   const when = period(p.startDate, p.endDate);
   if (when) rows.push({ label: 'Thời gian áp dụng', value: when });
@@ -40,8 +49,21 @@ function terms(p: PublicPromotion): { label: string; value: string }[] {
   return rows;
 }
 
-/** The dialog shell (centred on desktop, bottom sheet on phones), shared by a promotion's and a campaign's terms. */
-function TermsSheet({ off, title, onClose, returnFocus, children }: { off?: string | null; title: string; onClose: () => void; returnFocus?: HTMLElement | null; children: React.ReactNode }) {
+function TermsSheet({
+  off,
+  title,
+  closeLabel = 'Đóng',
+  onClose,
+  returnFocus,
+  children,
+}: {
+  off?: string | null;
+  title: string;
+  closeLabel?: string;
+  onClose: () => void;
+  returnFocus?: HTMLElement | null;
+  children: React.ReactNode;
+}) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
@@ -54,7 +76,6 @@ function TermsSheet({ off, title, onClose, returnFocus, children }: { off?: stri
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     closeRef.current?.focus();
-    // capture: Esc closes this dialog only (not the price sheet below it)
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
@@ -90,7 +111,7 @@ function TermsSheet({ off, title, onClose, returnFocus, children }: { off?: stri
           <span className="pd-grip" aria-hidden="true" />
           {off && <span className="pd-off">{off}</span>}
           <h2 id={titleId}>{title}</h2>
-          <button ref={closeRef} type="button" className="pd-close" onClick={onClose} aria-label="Đóng">
+          <button ref={closeRef} type="button" className="pd-close" onClick={onClose} aria-label={closeLabel}>
             ✕
           </button>
         </div>
@@ -101,16 +122,35 @@ function TermsSheet({ off, title, onClose, returnFocus, children }: { off?: stri
   );
 }
 
-export default function PromoDetailDialog({ promo, onClose, returnFocus }: { promo: PublicPromotion; onClose: () => void; returnFocus?: HTMLElement | null }) {
-  const rows = terms(promo);
+export default function PromoDetailDialog({
+  promo,
+  onClose,
+  returnFocus,
+  locale = DEFAULT_LOCALE,
+}: {
+  promo: PublicPromotion;
+  onClose: () => void;
+  returnFocus?: HTMLElement | null;
+  locale?: string;
+}) {
+  const dict = getDictionary(locale);
+  const dayOnly = isDayStayOnlyLocale(locale);
+  const rows = dayOnly ? localizePromoTermsRows(promo, locale) : termsVi(promo);
+  const title = localizePromoName(promo, locale);
+  const desc = localizePromoDescription(promo, locale);
   const cap = promo.discountType === 'percentage' && typeof promo.maxDiscountAmount === 'number' && promo.maxDiscountAmount > 0 ? promo.maxDiscountAmount : null;
+
   return (
-    <TermsSheet off={discountText(promo)} title={promo.name} onClose={onClose} returnFocus={returnFocus}>
+    <TermsSheet off={discountText(promo, locale)} title={title} closeLabel={dict.promos.termsClose} onClose={onClose} returnFocus={returnFocus}>
       <p className="pd-discount">
-        {promo.discountType === 'percentage' ? `Giảm ${promo.discountValue}%` : `Giảm ${vnd(promo.discountValue)}`}
-        {cap !== null && <span> · giảm tối đa {vnd(cap)}</span>}
+        {dayOnly
+          ? localizedDiscountSummary(promo, locale)
+          : promo.discountType === 'percentage'
+            ? `Giảm ${promo.discountValue}%`
+            : `Giảm ${vnd(promo.discountValue)}`}
+        {!dayOnly && cap !== null && <span> · giảm tối đa {formatMoney(cap, locale)}</span>}
       </p>
-      {promo.description && <p className="pd-desc">{promo.description}</p>}
+      {desc && <p className="pd-desc">{desc}</p>}
       {rows.length > 0 && (
         <dl className="pd-terms">
           {rows.map((r) => (
@@ -121,19 +161,33 @@ export default function PromoDetailDialog({ promo, onClose, returnFocus }: { pro
           ))}
         </dl>
       )}
-      {promo.isStackableWithHoliday === false && <p className="pd-flag">Không áp dụng cùng phụ thu ngày lễ</p>}
-      <p className="pd-foot">Ưu đãi được xác nhận khi Home báo giá chính xác.</p>
+      {promo.isStackableWithHoliday === false && (
+        <p className="pd-flag">{dayOnly ? 'Not valid on Public Holidays' : 'Không áp dụng cùng phụ thu ngày lễ'}</p>
+      )}
+      <p className="pd-foot">{dayOnly ? dict.promos.termsFooter : 'Ưu đãi được xác nhận khi Home báo giá chính xác.'}</p>
     </TermsSheet>
   );
 }
 
 /**
- * PC-3: the terms of a campaign card ("Xem điều khoản"). Every line comes from Booking Core, generated from the
- * campaign's promotions — the landing adds nothing of its own, so the terms always match what Core charges.
+ * PC-3: the terms of a campaign card ("Xem điều khoản"). Every line comes from Booking Core (or `filterAndLocalizeCampaigns`
+ * for non-VI dayuse-only pages), so the terms always match what Core charges.
  */
-export function CampaignTermsDialog({ campaign, onClose, returnFocus }: { campaign: StorefrontCampaign; onClose: () => void; returnFocus?: HTMLElement | null }) {
+export function CampaignTermsDialog({
+  campaign,
+  onClose,
+  returnFocus,
+  locale = DEFAULT_LOCALE,
+}: {
+  campaign: StorefrontCampaign;
+  onClose: () => void;
+  returnFocus?: HTMLElement | null;
+  locale?: string;
+}) {
+  const dict = getDictionary(locale);
+  const dayOnly = isDayStayOnlyLocale(locale);
   return (
-    <TermsSheet off={campaign.headline?.text ?? null} title={campaign.title} onClose={onClose} returnFocus={returnFocus}>
+    <TermsSheet off={campaign.headline?.text ?? null} title={campaign.title} closeLabel={dict.promos.termsClose} onClose={onClose} returnFocus={returnFocus}>
       {campaign.lines.map((l) => (
         <p key={l} className="pd-discount">
           {l}
@@ -158,7 +212,9 @@ export function CampaignTermsDialog({ campaign, onClose, returnFocus }: { campai
           ))}
         </ul>
       )}
-      <p className="pd-foot">Giá cuối cùng do hệ thống tính khi đặt phòng hoặc khi Home báo giá.</p>
+      <p className="pd-foot">
+        {dayOnly ? dict.promos.termsFooter : 'Giá cuối cùng do hệ thống tính khi đặt phòng hoặc khi Home báo giá.'}
+      </p>
     </TermsSheet>
   );
 }

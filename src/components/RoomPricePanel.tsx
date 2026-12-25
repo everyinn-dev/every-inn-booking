@@ -1,13 +1,15 @@
 'use client';
 /**
- * RP-7 / PC-4: the price box of THIS room, Airbnb-style (only when ROOM_PRICING_ENABLED).
+ * RP-7 / PC-4 / MKT-3b: the price box of THIS room, Airbnb-style (only when ROOM_PRICING_ENABLED).
  *  - Desktop (≥ 1024 px): a sticky card in the right column.
  *  - Phones / tablets: a fixed bottom bar (total + chosen time) that opens the same box as a bottom sheet
  *    (tablet: centred dialog).
+ *  - Non-Vietnamese locales (`locale !== 'vi'`, e.g. `/en`, `/ko`, `/ja`): locked strictly to Daily Stay (`dayroom` / `dayuse`,
+ *    Check-in 15:00 – Check-out 12:00), hiding hourly/overnight tabs, extra-hour fees, and non-dayuse promotions;
+ *    CTAs follow Owner Decision A2 (primary full-width WhatsApp + secondary Messenger/Instagram + direct call).
  * Core-authoritative pricing: initial plan prices come from Booking Core (storefront.roomRates & roomPromoRates,
  * server-rendered), and selecting any date/shift/hours/guests fetches `/api/guest/room-price` (debounced + cached)
  * so the displayed discount and total match Admin and Partner quotes exactly. No discount math runs in the browser.
- * Guests book by message (Instagram / Zalo / Messenger).
  */
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { OvernightShift, SearchCriteria, StayKind } from '@/shared/booking-kit/stay';
@@ -15,6 +17,9 @@ import { addDays, defaultNightDate, hourlyStarts, todayVn, toStay, vnDate, vnTim
 import { vnd } from '@/shared/booking-kit/format';
 import type { PromoRatePreview, PublicPromotion } from '@/shared/booking-kit/types';
 import { promoCoverage, type Coverage } from '@/lib/promoCoverage';
+import { DEFAULT_LOCALE, formatMoney, isDayStayOnlyLocale } from '@/i18n/locales';
+import { getDictionary } from '@/i18n/dictionaries';
+import { isDayusePromo, localizePromoName } from '@/lib/promoI18n';
 import { HOTLINE, HOTLINE_TEL, IG_URL, MESSENGER_URL, WHATSAPP_URL, ZALO_URL } from '@/data/contact';
 import { IgIcon, MessengerIcon, PhoneIcon, WhatsAppIcon, ZaloIcon } from './Icons';
 import PriceNotes from './PriceNotes';
@@ -46,6 +51,7 @@ export interface RoomPricePanelProps {
   promoNightly: boolean;
   /** web self-booking flag — kept for the "Đặt ngay trên web" button later; the box books by message for now */
   bookingOn: boolean;
+  locale?: string;
 }
 
 interface QuoteLine {
@@ -92,6 +98,10 @@ const atLabel = (iso: string) => {
   const ms = Date.parse(iso);
   return `${hourLabel(ms)} ngày ${dm(vnDate(ms))}`;
 };
+const atLabelIntl = (iso: string) => {
+  const ms = Date.parse(iso);
+  return `${vnTime(ms)} (${dm(vnDate(ms))})`;
+};
 
 function firstStart(date: string, hourly: RoomPricePanelProps['hourly']): string[] {
   return hourlyStarts(date, hourly.firstCheckin, hourly.lastCheckin, hourly.minLead);
@@ -106,9 +116,28 @@ function defaultDate(kind: StayKind, hourly: RoomPricePanelProps['hourly']): str
 }
 
 export default function RoomPricePanel(props: RoomPricePanelProps) {
-  const { coreRoomId, roomLabel, maxGuests, rates, promoRates, extraHourFee, extraGuest, promos, shifts, dayuse, hourly, bookingWindow, promoNightly } = props;
+  const {
+    coreRoomId,
+    roomLabel,
+    maxGuests,
+    rates,
+    promoRates,
+    extraHourFee,
+    extraGuest,
+    promos,
+    shifts,
+    dayuse,
+    hourly,
+    bookingWindow,
+    promoNightly,
+    locale = DEFAULT_LOCALE,
+  } = props;
   const uid = useId();
-  const firstPlan = PLANS.find((p) => rates[p.key]) ?? PLANS[0]!;
+  const dayOnly = isDayStayOnlyLocale(locale);
+  const dict = getDictionary(locale);
+  const fmt = (n: number) => (dayOnly ? formatMoney(n, locale) : vnd(n));
+
+  const firstPlan = dayOnly ? PLANS[1]! : (PLANS.find((p) => rates[p.key]) ?? PLANS[0]!);
   const [plan, setPlan] = useState<PlanKey>(firstPlan.key);
   const [date, setDate] = useState('');
   const [out, setOut] = useState('');
@@ -123,7 +152,8 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
   const quoteCacheRef = useRef<Map<string, LiveRoomPrice>>(new Map());
   const [liveState, setLiveState] = useState<{ key: string; data: LiveRoomPrice | null; failed: boolean } | null>(null);
 
-  const meta = PLANS.find((p) => p.key === plan)!;
+  const effectivePlan: PlanKey = dayOnly ? 'dayroom' : plan;
+  const meta = PLANS.find((p) => p.key === effectivePlan)!;
 
   // preselect a date once on the client (it depends on the current VN time, so not during server render)
   useEffect(() => {
@@ -132,6 +162,7 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const choosePlan = (key: PlanKey) => {
+    if (dayOnly) return;
     const kind = PLANS.find((p) => p.key === key)!.kind;
     setPlan(key);
     setDate((d) => {
@@ -205,35 +236,77 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
 
   // fallback list-price lines while loading or if Core quote is temporarily unreachable
   const nights = meta.kind === 'dayuse' && date ? Math.max(1, Math.round((Date.parse(`${outDate}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000)) : 1;
-  const rate = rates[plan];
+  const rate = rates[effectivePlan];
   const shiftInfo = shifts.find((s) => s.code === (stay?.shift ?? shift));
   const fallbackLines: QuoteLine[] = [];
   if (rate) {
-    if (meta.kind === 'overnight') fallbackLines.push({ label: `Qua đêm (ca ${shiftInfo?.label ?? ''})`, amount: rate });
-    else if (meta.kind === 'dayuse') fallbackLines.push({ label: `Theo ngày (${nights} đêm)`, amount: rate * nights, sub: nights > 1 ? `${vnd(rate)}/đêm` : undefined });
-    else {
-      fallbackLines.push({ label: 'Combo 3h', amount: rate });
-      if (hours > 3) fallbackLines.push({ label: `+${hours - 3} giờ`, amount: (hours - 3) * extraHourFee, sub: `${vnd(extraHourFee)}/giờ` });
-    }
-    if (extraGuest && guests > extraGuest.standardGuests) {
-      const extra = guests - extraGuest.standardGuests;
-      const units = meta.kind === 'dayuse' ? nights : 1;
-      const from = extraGuest.standardGuests + 1;
+    if (dayOnly) {
       fallbackLines.push({
-        label: `Phụ thu khách thứ ${extra > 1 ? `${from}–${guests}` : from}`,
-        amount: extraGuest.feePerGuest * extra * units,
-        sub: `${vnd(extraGuest.feePerGuest)}/khách${units > 1 ? `/đêm × ${units} đêm` : ''}`,
+        label: dict.pricePanel.nightsLine(nights, formatMoney(rate, locale)),
+        amount: rate * nights,
       });
+      if (extraGuest && guests > extraGuest.standardGuests) {
+        const extra = guests - extraGuest.standardGuests;
+        fallbackLines.push({
+          label: dict.pricePanel.extraGuestsLine(extra),
+          amount: extraGuest.feePerGuest * extra * nights,
+          sub: `${formatMoney(extraGuest.feePerGuest, locale)}/guest${nights > 1 ? `/night × ${nights}` : ''}`,
+        });
+      }
+    } else {
+      if (meta.kind === 'overnight') fallbackLines.push({ label: `Qua đêm (ca ${shiftInfo?.label ?? ''})`, amount: rate });
+      else if (meta.kind === 'dayuse') fallbackLines.push({ label: `Theo ngày (${nights} đêm)`, amount: rate * nights, sub: nights > 1 ? `${vnd(rate)}/đêm` : undefined });
+      else {
+        fallbackLines.push({ label: 'Combo 3h', amount: rate });
+        if (hours > 3) fallbackLines.push({ label: `+${hours - 3} giờ`, amount: (hours - 3) * extraHourFee, sub: `${vnd(extraHourFee)}/giờ` });
+      }
+      if (extraGuest && guests > extraGuest.standardGuests) {
+        const extra = guests - extraGuest.standardGuests;
+        const units = meta.kind === 'dayuse' ? nights : 1;
+        const from = extraGuest.standardGuests + 1;
+        fallbackLines.push({
+          label: `Phụ thu khách thứ ${extra > 1 ? `${from}–${guests}` : from}`,
+          amount: extraGuest.feePerGuest * extra * units,
+          sub: `${vnd(extraGuest.feePerGuest)}/khách${units > 1 ? `/đêm × ${units} đêm` : ''}`,
+        });
+      }
     }
   }
   const fallbackTotal = rate ? fallbackLines.reduce((s, l) => s + l.amount, 0) : null;
-  const displayLines: QuoteLine[] = livePrice ? livePrice.lines.map((l) => ({ code: l.code, label: l.label, amount: l.amount })) : fallbackLines;
+
+  const displayLines: QuoteLine[] = livePrice
+    ? livePrice.lines.map((l, idx) => {
+        if (!dayOnly) return { code: l.code, label: l.label, amount: l.amount };
+        if (l.code === 'holiday_surcharge') {
+          return { code: l.code, label: dict.pricePanel.holidayIncluded, amount: l.amount };
+        }
+        if (l.code === 'extra_guest' || (idx > 0 && /khách|guest/i.test(l.label))) {
+          const extra = extraGuest ? Math.max(1, guests - extraGuest.standardGuests) : 1;
+          return { code: l.code, label: dict.pricePanel.extraGuestsLine(extra), amount: l.amount };
+        }
+        const unitRate = Math.round(l.amount / Math.max(1, nights));
+        return { code: l.code, label: dict.pricePanel.nightsLine(nights, formatMoney(unitRate, locale)), amount: l.amount };
+      })
+    : fallbackLines;
+
   const activePromo = livePrice?.promotion && livePrice.promotion.discount > 0 ? livePrice.promotion : null;
-  const previewPromo = !criteria && promoRates?.[plan] && promoRates[plan]!.discount > 0 ? promoRates[plan]! : null;
+  const previewPromo = !criteria && promoRates?.[effectivePlan] && promoRates[effectivePlan]!.discount > 0 ? promoRates[effectivePlan]! : null;
   const displaySubtotal = livePrice ? livePrice.subtotal : fallbackTotal;
   const displayTotal = livePrice ? livePrice.total : previewPromo ? previewPromo.final : fallbackTotal;
   const displayOriginal = activePromo && displaySubtotal != null && displaySubtotal > (displayTotal ?? 0) ? displaySubtotal : previewPromo ? previewPromo.list : null;
-  const timeLine = stay ? `Check-in ${atLabel(stay.checkinAt)} – Check-out ${atLabel(stay.checkoutAt)}` : null;
+  const timeLine = stay
+    ? dayOnly
+      ? `Check-in ${atLabelIntl(stay.checkinAt)} – Check-out ${atLabelIntl(stay.checkoutAt)}`
+      : `Check-in ${atLabel(stay.checkinAt)} – Check-out ${atLabel(stay.checkoutAt)}`
+    : null;
+
+  const eligiblePromos = useMemo(() => (dayOnly ? promos.filter(isDayusePromo) : promos), [dayOnly, promos]);
+  const promoById = useMemo(() => new Map(eligiblePromos.map((p) => [p.id, p])), [eligiblePromos]);
+  const localizeAppliedName = (id: string | null, fallbackName: string) => {
+    if (!dayOnly) return fallbackName;
+    const found = id ? promoById.get(id) : undefined;
+    return found ? localizePromoName(found, locale) : 'Direct booking discount';
+  };
 
   // promotion stamps for terms popup — strictly follow Core's applied promotions for the selected stay
   const appliedPromoIds = useMemo(() => {
@@ -248,26 +321,30 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
     const today = todayVn();
     if (isCurrent && livePrice) {
       if (!appliedPromoIds || appliedPromoIds.size === 0) return [] as { promo: PublicPromotion; cov: Coverage }[];
-      return promos
+      return eligiblePromos
         .filter((promo) => appliedPromoIds.has(promo.id))
         .map((promo) => ({ promo, cov: promoCoverage(promo, { kind: criteria.kind, date: criteria.date, out: criteria.out, checkinAt: stay.checkinAt, today, promoNightly }) }))
         .filter((s) => s.cov.state !== 'none')
         .slice(0, MAX_STAMPS);
     }
     if (!quoteFailed) return [] as { promo: PublicPromotion; cov: Coverage }[];
-    return promos
+    return eligiblePromos
       .map((promo) => ({ promo, cov: promoCoverage(promo, { kind: criteria.kind, date: criteria.date, out: criteria.out, checkinAt: stay.checkinAt, today, promoNightly }) }))
       .filter((s) => s.cov.state !== 'none')
       .slice(0, MAX_STAMPS);
-  }, [criteria, stay, quoteLoading, isCurrent, livePrice, appliedPromoIds, quoteFailed, promos, promoNightly]);
+  }, [criteria, stay, quoteLoading, isCurrent, livePrice, appliedPromoIds, quoteFailed, eligiblePromos, promoNightly]);
 
   const whenLabel = criteria
-    ? meta.kind === 'overnight'
-      ? `Đêm ${dm(date)} · ${shiftInfo?.label ?? ''}`
-      : meta.kind === 'hourly'
-        ? `${dm(date)} · ${hourStart} · ${hours} giờ`
-        : `${dm(date)} → ${dm(outDate)} · ${nights} đêm`
-    : 'Chọn thời gian lưu trú';
+    ? dayOnly
+      ? `${dm(date)} → ${dm(outDate)} · ${nights} ${nights === 1 ? 'night' : 'nights'}`
+      : meta.kind === 'overnight'
+        ? `Đêm ${dm(date)} · ${shiftInfo?.label ?? ''}`
+        : meta.kind === 'hourly'
+          ? `${dm(date)} · ${hourStart} · ${hours} giờ`
+          : `${dm(date)} → ${dm(outDate)} · ${nights} đêm`
+    : dayOnly
+      ? dict.pricePanel.selectDatesHint
+      : 'Chọn thời gian lưu trú';
 
   // bottom sheet: Esc closes (unless the promotion dialog is on top), no page scroll behind it, focus moves into it
   useEffect(() => {
@@ -287,57 +364,89 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
   const closeDetail = useCallback(() => setDetail(null), []);
 
   const coverageText = (cov: Coverage) =>
-    cov.state === 'all'
-      ? 'Thời gian bạn chọn được áp dụng ưu đãi cho mọi ngày'
-      : `Thời gian bạn chọn được áp dụng ưu đãi một phần (${cov.qualifying.length}/${cov.nights.length} đêm: ${cov.qualifying.map(dm).join(', ')})`;
+    dayOnly
+      ? cov.state === 'all'
+        ? dict.pricePanel.coverageAll
+        : dict.pricePanel.coveragePartial(cov.qualifying.length, cov.nights.length)
+      : cov.state === 'all'
+        ? 'Thời gian bạn chọn được áp dụng ưu đãi cho mọi ngày'
+        : `Thời gian bạn chọn được áp dụng ưu đãi một phần (${cov.qualifying.length}/${cov.nights.length} đêm: ${cov.qualifying.map(dm).join(', ')})`;
 
   const hasPromo = !!activePromo || (!criteria && !!previewPromo);
   const hasHolidaySurcharge = !hasPromo && !quoteLoading && !!livePrice && livePrice.holidaySurcharge > 0;
-  const hintText = hasPromo ? 'Giá sau ưu đãi' : quoteLoading ? 'Đang tính giá…' : hasHolidaySurcharge ? 'Đã gồm phụ thu lễ' : 'Giá niêm yết';
+  const hintText = dayOnly
+    ? hasPromo
+      ? 'Promo rate'
+      : quoteLoading
+        ? 'Calculating…'
+        : hasHolidaySurcharge
+          ? dict.pricePanel.holidayIncluded
+          : 'Standard rate'
+    : hasPromo
+      ? 'Giá sau ưu đãi'
+      : quoteLoading
+        ? 'Đang tính giá…'
+        : hasHolidaySurcharge
+          ? 'Đã gồm phụ thu lễ'
+          : 'Giá niêm yết';
+
+  const unitLabel = dayOnly
+    ? displayTotal != null && criteria
+      ? ` ${dict.pricePanel.totalUnit}`
+      : ` / ${dict.pricePanel.nightUnit}`
+    : displayTotal != null && criteria
+      ? ' tổng'
+      : ` / ${meta.unit}`;
 
   const body = (prefix: string) => (
     <div className="rp-body">
       <div className="rp-head">
         <div className="rp-price" aria-live="polite">
-          {displayOriginal != null && <s className="rp-orig">{vnd(displayOriginal)}</s>}
-          <strong>{displayTotal != null ? vnd(displayTotal) : rate ? vnd(rate) : 'Liên hệ'}</strong>
-          <span className="rp-unit">{displayTotal != null && criteria ? ' tổng' : ` / ${meta.unit}`}</span>
+          {displayOriginal != null && <s className="rp-orig">{fmt(displayOriginal)}</s>}
+          <strong>{displayTotal != null ? fmt(displayTotal) : rate ? fmt(rate) : dayOnly ? 'Contact us' : 'Liên hệ'}</strong>
+          <span className="rp-unit">{unitLabel}</span>
         </div>
         <span className={`rp-hint${hasPromo ? ' is-promo' : ''}`}>{hintText}</span>
       </div>
 
-      <div className="rp-plans" role="radiogroup" aria-label="Hình thức thuê">
-        {PLANS.map((p) => {
-          const pp = criteria ? (isCurrent ? livePlanRates?.[p.key] ?? null : null) : (promoRates?.[p.key] ?? null);
-          const hasPlanDiscount = !!pp && pp.discount > 0 && pp.list > pp.final;
-          const planPrice = hasPlanDiscount ? pp.final : (pp?.list ?? rates[p.key]);
-          const planOrig = hasPlanDiscount ? pp.list : null;
-          return (
-            <button
-              key={p.key}
-              type="button"
-              role="radio"
-              aria-checked={plan === p.key}
-              className={`rp-plan${plan === p.key ? ' is-active' : ''}`}
-              disabled={!rates[p.key]}
-              onClick={() => choosePlan(p.key)}
-            >
-              <span>{p.label}</span>
-              <small>
-                {planOrig != null && <s className="rp-plan-orig">{vnd(planOrig)}</s>}
-                {planPrice ? vnd(planPrice) : '—'}
-              </small>
-            </button>
-          );
-        })}
-      </div>
+      {dayOnly ? (
+        <div className="rp-daystay-chip" role="note">
+          {dict.pricePanel.dailyStayBadge}
+        </div>
+      ) : (
+        <div className="rp-plans" role="radiogroup" aria-label="Hình thức thuê">
+          {PLANS.map((p) => {
+            const pp = criteria ? (isCurrent ? livePlanRates?.[p.key] ?? null : null) : (promoRates?.[p.key] ?? null);
+            const hasPlanDiscount = !!pp && pp.discount > 0 && pp.list > pp.final;
+            const planPrice = hasPlanDiscount ? pp.final : (pp?.list ?? rates[p.key]);
+            const planOrig = hasPlanDiscount ? pp.list : null;
+            return (
+              <button
+                key={p.key}
+                type="button"
+                role="radio"
+                aria-checked={effectivePlan === p.key}
+                className={`rp-plan${effectivePlan === p.key ? ' is-active' : ''}`}
+                disabled={!rates[p.key]}
+                onClick={() => choosePlan(p.key)}
+              >
+                <span>{p.label}</span>
+                <small>
+                  {planOrig != null && <s className="rp-plan-orig">{vnd(planOrig)}</s>}
+                  {planPrice ? vnd(planPrice) : '—'}
+                </small>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div className="rp-fields">
         <label className="rp-field rp-field-half">
-          <span>{meta.kind === 'overnight' ? 'Đêm' : 'Nhận phòng'}</span>
+          <span>{dayOnly ? dict.pricePanel.checkinLabel : meta.kind === 'overnight' ? 'Đêm' : 'Nhận phòng'}</span>
           <input id={`${prefix}-date`} type="date" value={date} min={minDate} max={bookingWindow.maxDate} onChange={(e) => e.target.value && setDate(e.target.value)} />
         </label>
-        {meta.kind === 'overnight' && (
+        {!dayOnly && meta.kind === 'overnight' && (
           <label className="rp-field rp-field-half">
             <span>Ca</span>
             <select value={shift} onChange={(e) => setShift(e.target.value)}>
@@ -351,11 +460,11 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
         )}
         {meta.kind === 'dayuse' && (
           <label className="rp-field rp-field-half">
-            <span>Trả phòng</span>
+            <span>{dayOnly ? dict.pricePanel.checkoutLabel : 'Trả phòng'}</span>
             <input type="date" value={outDate} min={date ? addDays(date, 1) : minDate} max={bookingWindow.maxDate} onChange={(e) => setOut(e.target.value)} />
           </label>
         )}
-        {meta.kind === 'hourly' && (
+        {!dayOnly && meta.kind === 'hourly' && (
           <>
             <label className="rp-field rp-field-quarter">
               <span>Giờ</span>
@@ -382,11 +491,11 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
           </>
         )}
         <label className="rp-field rp-field-full">
-          <span>Khách</span>
+          <span>{dayOnly ? dict.pricePanel.guestsLabel : 'Khách'}</span>
           <select value={guests} onChange={(e) => setGuests(Number(e.target.value))}>
             {Array.from({ length: maxGuests }, (_, i) => i + 1).map((n) => (
               <option key={n} value={n}>
-                {n} khách
+                {dayOnly ? dict.pricePanel.guestCount(n) : `${n} khách`}
               </option>
             ))}
           </select>
@@ -395,16 +504,18 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
 
       <div className="rp-quote" aria-live="polite">
         {!criteria ? (
-          <p className="rp-muted">{date && meta.kind === 'hourly' ? 'Hôm nay đã hết giờ nhận combo, bạn chọn ngày khác nhé.' : 'Chọn thời gian để xem giá.'}</p>
+          <p className="rp-muted">
+            {dayOnly ? dict.pricePanel.selectDatesHint : date && meta.kind === 'hourly' ? 'Hôm nay đã hết giờ nhận combo, bạn chọn ngày khác nhé.' : 'Chọn thời gian để xem giá.'}
+          </p>
         ) : !rate ? (
-          <p className="rp-muted">Nhắn Home để được báo giá hình thức này.</p>
+          <p className="rp-muted">{dayOnly ? dict.pricePanel.contactForQuoteHint : 'Nhắn Home để được báo giá hình thức này.'}</p>
         ) : (
           <ul className="rp-lines">
             {displayLines.map((l, i) => (
               <li key={`${l.label}-${i}`}>
                 <div className="rp-line-main">
                   <span>{l.label}</span>
-                  {l.code !== 'holiday_surcharge' && <span>{vnd(l.amount)}</span>}
+                  {l.code !== 'holiday_surcharge' && <span>{fmt(l.amount)}</span>}
                 </div>
                 {l.sub && <small className="rp-line-sub">{l.sub}</small>}
                 {i === 0 && timeLine && <small className="rp-line-time">{timeLine}</small>}
@@ -415,28 +526,38 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
                 activePromo.stack.map((part) => (
                   <li key={part.id} className="rp-line-discount">
                     <div className="rp-line-main">
-                      <span>{part.name}</span>
-                      <span>−{vnd(part.discount)}</span>
+                      <span>{localizeAppliedName(part.id, part.name)}</span>
+                      <span>−{fmt(part.discount)}</span>
                     </div>
                   </li>
                 ))
               ) : (
                 <li className="rp-line-discount">
                   <div className="rp-line-main">
-                    <span>{activePromo.name}</span>
-                    <span>−{vnd(activePromo.discount)}</span>
+                    <span>{localizeAppliedName(activePromo.id, activePromo.name)}</span>
+                    <span>−{fmt(activePromo.discount)}</span>
                   </div>
                   {activePromo.appliedNights != null && activePromo.totalNights != null && activePromo.appliedNights < activePromo.totalNights && (
                     <small className="rp-line-sub">
-                      Áp dụng {activePromo.appliedNights}/{activePromo.totalNights} đêm
+                      {dayOnly
+                        ? dict.pricePanel.appliedNightsSub(activePromo.appliedNights, activePromo.totalNights)
+                        : `Áp dụng ${activePromo.appliedNights}/${activePromo.totalNights} đêm`}
                     </small>
                   )}
                 </li>
               ))}
             <li className="rp-line-total">
               <div className="rp-line-main">
-                <span>{activePromo ? 'Tổng sau ưu đãi' : 'Tổng tạm tính'}</span>
-                <span>{vnd(displayTotal!)}</span>
+                <span>
+                  {dayOnly
+                    ? activePromo
+                      ? dict.pricePanel.totalAfterPromo
+                      : dict.pricePanel.estimatedTotal
+                    : activePromo
+                      ? 'Tổng sau ưu đãi'
+                      : 'Tổng tạm tính'}
+                </span>
+                <span>{fmt(displayTotal!)}</span>
               </div>
             </li>
           </ul>
@@ -448,12 +569,12 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
           {stamps.map(({ promo, cov }) => (
             <div key={promo.id} className="rp-stamp-wrap">
               <div className="rp-stamp">
-                <span className="rp-stamp-off">{discountText(promo)}</span>
+                <span className="rp-stamp-off">{discountText(promo, locale)}</span>
                 <span className="rp-stamp-text">
-                  <span className="rp-stamp-kicker">Ưu đãi</span>
-                  <strong className="rp-stamp-name">{promo.name}</strong>
+                  <span className="rp-stamp-kicker">{dayOnly ? dict.pricePanel.promoKicker : 'Ưu đãi'}</span>
+                  <strong className="rp-stamp-name">{localizePromoName(promo, locale)}</strong>
                   <button type="button" className="rp-stamp-more" onClick={(e) => openDetail(promo, e)} aria-haspopup="dialog">
-                    Xem chi tiết
+                    {dayOnly ? dict.pricePanel.viewDetails : 'Xem chi tiết'}
                   </button>
                 </span>
               </div>
@@ -466,51 +587,92 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
       <div className="rp-book">
         {hasPromo || stamps.length > 0 ? (
           <div className="rp-book-promo-cta">
-            <p className="rp-book-promo-lead">Nhắn tin đặt ngay để giữ phòng với giá ưu đãi!</p>
-            <p className="rp-book-promo-sub">{quoteFailed ? 'Hiện đang hiển thị giá niêm yết — hãy liên hệ Home để kiểm tra lịch trống và giá chính xác nhé.' : SYSTEM_PRICE_NOTE}</p>
+            <p className="rp-book-promo-lead">{dayOnly ? dict.pricePanel.bookPromoLead : 'Nhắn tin đặt ngay để giữ phòng với giá ưu đãi!'}</p>
+            <p className="rp-book-promo-sub">
+              {dayOnly
+                ? quoteFailed
+                  ? dict.pricePanel.quoteFallbackNote
+                  : dict.pricePanel.systemPriceNote
+                : quoteFailed
+                  ? 'Hiện đang hiển thị giá niêm yết — hãy liên hệ Home để kiểm tra lịch trống và giá chính xác nhé.'
+                  : SYSTEM_PRICE_NOTE}
+            </p>
           </div>
         ) : (
           <>
-            <p className="rp-book-title">Nhắn tin đặt phòng</p>
-            <p className="rp-disclaimer">{quoteFailed ? 'Hiện đang hiển thị giá niêm yết — hãy liên hệ Home để kiểm tra lịch trống và giá chính xác nhé.' : SYSTEM_PRICE_NOTE}</p>
+            <p className="rp-book-title">{dayOnly ? dict.pricePanel.bookTitle : 'Nhắn tin đặt phòng'}</p>
+            <p className="rp-disclaimer">
+              {dayOnly
+                ? quoteFailed
+                  ? dict.pricePanel.quoteFallbackNote
+                  : dict.pricePanel.systemPriceNote
+                : quoteFailed
+                  ? 'Hiện đang hiển thị giá niêm yết — hãy liên hệ Home để kiểm tra lịch trống và giá chính xác nhé.'
+                  : SYSTEM_PRICE_NOTE}
+            </p>
           </>
         )}
-        <div className="rp-msg">
-          <a className="rp-msg-btn is-zalo" href={ZALO_URL} target="_blank" rel="noopener noreferrer" data-track="zalo_click" aria-label="Nhắn Home qua Zalo (mở tab mới)">
-            <ZaloIcon size={20} />
-            <span>Zalo</span>
-          </a>
-          <a className="rp-msg-btn is-whatsapp" href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" data-track="whatsapp_click" aria-label="Nhắn Home qua WhatsApp (mở tab mới)">
-            <WhatsAppIcon size={20} />
-            <span>WhatsApp</span>
-          </a>
-          <a className="rp-msg-btn is-messenger" href={MESSENGER_URL} target="_blank" rel="noopener noreferrer" data-track="messenger_click" aria-label="Nhắn Home qua Messenger (mở tab mới)">
-            <MessengerIcon size={20} />
-            <span>Messenger</span>
-          </a>
-          <a className="rp-msg-btn is-ig" href={IG_URL} target="_blank" rel="noopener noreferrer" data-track="instagram_click" aria-label="Nhắn Home qua Instagram (mở tab mới)">
-            <IgIcon />
-            <span>Instagram</span>
-          </a>
-        </div>
-        <a className="rp-call-direct" href={HOTLINE_TEL} data-track="phone_click" aria-label={`Gọi trực tiếp Every Inn ${HOTLINE}`}>
+
+        {dayOnly ? (
+          <>
+            <a className="rp-msg-btn is-whatsapp rp-msg-primary-wa" href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" data-track="whatsapp_click" aria-label="Chat on WhatsApp to book">
+              <WhatsAppIcon size={20} />
+              <span>{dict.pricePanel.primaryWhatsappCta}</span>
+            </a>
+            <div className="rp-msg">
+              <a className="rp-msg-btn is-messenger" href={MESSENGER_URL} target="_blank" rel="noopener noreferrer" data-track="messenger_click" aria-label="Message Every Inn on Messenger">
+                <MessengerIcon size={20} />
+                <span>Messenger</span>
+              </a>
+              <a className="rp-msg-btn is-ig" href={IG_URL} target="_blank" rel="noopener noreferrer" data-track="instagram_click" aria-label="Message Every Inn on Instagram">
+                <IgIcon />
+                <span>Instagram</span>
+              </a>
+            </div>
+          </>
+        ) : (
+          <div className="rp-msg">
+            <a className="rp-msg-btn is-zalo" href={ZALO_URL} target="_blank" rel="noopener noreferrer" data-track="zalo_click" aria-label="Nhắn Home qua Zalo (mở tab mới)">
+              <ZaloIcon size={20} />
+              <span>Zalo</span>
+            </a>
+            <a className="rp-msg-btn is-whatsapp" href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" data-track="whatsapp_click" aria-label="Nhắn Home qua WhatsApp (mở tab mới)">
+              <WhatsAppIcon size={20} />
+              <span>WhatsApp</span>
+            </a>
+            <a className="rp-msg-btn is-messenger" href={MESSENGER_URL} target="_blank" rel="noopener noreferrer" data-track="messenger_click" aria-label="Nhắn Home qua Messenger (mở tab mới)">
+              <MessengerIcon size={20} />
+              <span>Messenger</span>
+            </a>
+            <a className="rp-msg-btn is-ig" href={IG_URL} target="_blank" rel="noopener noreferrer" data-track="instagram_click" aria-label="Nhắn Home qua Instagram (mở tab mới)">
+              <IgIcon />
+              <span>Instagram</span>
+            </a>
+          </div>
+        )}
+
+        <a className="rp-call-direct" href={HOTLINE_TEL} data-track="phone_click" aria-label={`${dayOnly ? dict.pricePanel.directCallPrefix : 'Gọi trực tiếp Every Inn'} ${HOTLINE}`}>
           <PhoneIcon size={15} />
-          <span>Gọi trực tiếp: <strong>{HOTLINE}</strong></span>
+          <span>{dayOnly ? dict.pricePanel.directCallPrefix : 'Gọi trực tiếp'}: <strong>{HOTLINE}</strong></span>
         </a>
-        <PriceNotes />
-        <span className="rp-soon" aria-disabled="true">
-          ⚡ Đặt ngay trên web — sắp ra mắt
-        </span>
+        {dayOnly ? <PriceNotes locale={locale} /> : <PriceNotes />}
+        {!dayOnly && (
+          <span className="rp-soon" aria-disabled="true">
+            ⚡ Đặt ngay trên web — sắp ra mắt
+          </span>
+        )}
       </div>
 
       <ul className="rp-notes">
-        <li>Giờ tiếp theo: +{vnd(extraHourFee)}/giờ</li>
+        {!dayOnly && <li>Giờ tiếp theo: +{vnd(extraHourFee)}/giờ</li>}
         {extraGuest && maxGuests > extraGuest.standardGuests && (
           <li>
-            Từ khách thứ {extraGuest.standardGuests + 1}: +{vnd(extraGuest.feePerGuest)}/khách
+            {dayOnly
+              ? dict.pricePanel.extraGuestRule(extraGuest.standardGuests + 1, formatMoney(extraGuest.feePerGuest, locale))
+              : `Từ khách thứ ${extraGuest.standardGuests + 1}: +${vnd(extraGuest.feePerGuest)}/khách`}
           </li>
         )}
-        <li>Tự nhận phòng 24/7</li>
+        <li>{dayOnly ? dict.pricePanel.selfCheckinNote : 'Tự nhận phòng 24/7'}</li>
       </ul>
     </div>
   );
@@ -518,33 +680,33 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
   return (
     <>
       {/* desktop: sticky card in the right column */}
-      <aside className="right-sidebar rp-aside" aria-label={`Giá ${roomLabel}`}>
+      <aside className="right-sidebar rp-aside" aria-label={dayOnly ? `Rates for ${roomLabel}` : `Giá ${roomLabel}`}>
         <div className="rp-card">{body(`${uid}-d`)}</div>
       </aside>
 
       {/* phones / tablets: bottom bar + sheet */}
-      <div className="rp-bar" role="region" aria-label={`Giá ${roomLabel}`}>
+      <div className="rp-bar" role="region" aria-label={dayOnly ? `Rates for ${roomLabel}` : `Giá ${roomLabel}`}>
         <button type="button" className="rp-bar-info" onClick={() => setSheetOpen(true)} aria-haspopup="dialog">
           <span className="rp-bar-price">
-            {displayOriginal != null && <s className="rp-orig">{vnd(displayOriginal)}</s>}
-            <strong>{displayTotal != null ? vnd(displayTotal) : rate ? vnd(rate) : 'Liên hệ'}</strong>
-            <small>{displayTotal != null && criteria ? ' tổng' : ` / ${meta.unit}`}</small>
+            {displayOriginal != null && <s className="rp-orig">{fmt(displayOriginal)}</s>}
+            <strong>{displayTotal != null ? fmt(displayTotal) : rate ? fmt(rate) : dayOnly ? 'Contact us' : 'Liên hệ'}</strong>
+            <small>{unitLabel}</small>
           </span>
           <span className="rp-bar-when">{whenLabel}</span>
         </button>
         <button type="button" className="rp-cta rp-bar-cta" onClick={() => setSheetOpen(true)} aria-haspopup="dialog">
-          {(hasPromo || stamps.length > 0) && <span className="rp-bar-badge">🎁 Có ưu đãi</span>}
-          Xem giá &amp; ưu đãi
+          {(hasPromo || stamps.length > 0) && <span className="rp-bar-badge">{dayOnly ? dict.pricePanel.mobilePromoChip : '🎁 Có ưu đãi'}</span>}
+          {dayOnly ? dict.pricePanel.mobileViewPriceCta : 'Xem giá & ưu đãi'}
         </button>
       </div>
 
       {sheetOpen && (
         <div className="rp-sheet-wrap" onClick={() => setSheetOpen(false)}>
-          <div className="rp-sheet" role="dialog" aria-modal="true" aria-label={`Giá ${roomLabel}`} onClick={(e) => e.stopPropagation()}>
+          <div className="rp-sheet" role="dialog" aria-modal="true" aria-label={dayOnly ? `Rates for ${roomLabel}` : `Giá ${roomLabel}`} onClick={(e) => e.stopPropagation()}>
             <div className="rp-sheet-head">
               <span className="rp-sheet-grip" aria-hidden="true" />
-              <h2>Giá {roomLabel}</h2>
-              <button ref={closeRef} type="button" className="rp-sheet-close" onClick={() => setSheetOpen(false)} aria-label="Đóng">
+              <h2>{dayOnly ? roomLabel : `Giá ${roomLabel}`}</h2>
+              <button ref={closeRef} type="button" className="rp-sheet-close" onClick={() => setSheetOpen(false)} aria-label={dayOnly ? dict.promos.termsClose : 'Đóng'}>
                 ✕
               </button>
             </div>
@@ -553,7 +715,7 @@ export default function RoomPricePanel(props: RoomPricePanelProps) {
         </div>
       )}
 
-      {detail && <PromoDetailDialog promo={detail.promo} onClose={closeDetail} returnFocus={detail.trigger} />}
+      {detail && <PromoDetailDialog promo={detail.promo} onClose={closeDetail} returnFocus={detail.trigger} locale={locale} />}
     </>
   );
 }

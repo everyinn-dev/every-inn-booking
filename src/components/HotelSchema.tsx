@@ -223,47 +223,10 @@ export default function HotelSchema() {
     ],
   };
 
-  const faqSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: [
-      {
-        '@type': 'Question',
-        name: 'Every Inn có hỗ trợ nhận phòng tự động 24/7 (Self Check-in) không?',
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: 'Có. Every Inn áp dụng quy trình tự nhận phòng 24/7 bằng mã số khóa thông minh (smart lock) và luôn có quản gia hỗ trợ. Giờ tiêu chuẩn Phòng Ngày là nhận phòng 15:00 – trả phòng 12:00 hôm sau.',
-        },
-      },
-      {
-        '@type': 'Question',
-        name: 'Every Inn cách sân bay Tân Sơn Nhất (SGN), Tân Định (Quận 1) và ga Metro Ba Son bao xa?',
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: 'Từ Every Inn chỉ mất 5 phút tới Nhà thờ & Chợ Tân Định (Quận 1), khoảng 10 phút tới ga Metro Ba Son và khoảng 15 phút ra sân bay Tân Sơn Nhất (SGN), ngay khu phố ẩm thực Phan Xích Long.',
-        },
-      },
-      {
-        '@type': 'Question',
-        name: 'Các gói thuê phòng và tiện ích trọn gói tuần/tháng tại Every Inn gồm những gì?',
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: 'Every Inn có gói linh hoạt theo giờ (Combo 3 Giờ, giá ưu đãi từ 314.000₫), Qua Đêm, Theo Ngày và gói thuê tuần/tháng trọn gói (bao điện nước, Wi-Fi tốc độ cao, giặt sấy tự phục vụ miễn phí có sẵn nước giặt xả, gửi xe máy miễn phí trong sảnh và dọn phòng hằng tuần). Đặt nhiều đêm giảm thêm 10–15%, ưu đãi doanh nghiệp từ 20% (nhắn Zalo/WhatsApp 0985 845 514).',
-        },
-      },
-    ],
-  };
-
   return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
-      />
-    </>
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+    />
   );
 }

@@ -3,7 +3,10 @@
 import React, { useState, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { RoomInfo } from '../data/rooms';
-import { getCheapestPrice, fmtVND } from '../data/pricing';
+import { BASE_PRICES, getCheapestPrice, fmtVND } from '../data/pricing';
+import { DEFAULT_LOCALE, formatMoney, isDayStayOnlyLocale } from '@/i18n/locales';
+import { getDictionary } from '@/i18n/dictionaries';
+import { localeRoomPath } from '@/i18n/urls';
 import { AreaIcon, GuestsIcon, FloorIcon } from './Icons';
 
 interface RoomCardProps {
@@ -14,10 +17,15 @@ interface RoomCardProps {
   originalFromPrice?: number;
   /** PC-3: the promotion sticker from Booking Core ("-15%"); absent = none */
   badge?: string;
+  locale?: string;
 }
 
-export default function RoomCard({ room, fromPrice, originalFromPrice, badge }: RoomCardProps) {
-  const cheapest = fromPrice ?? getCheapestPrice(room.priceClass);
+export default function RoomCard({ room, fromPrice, originalFromPrice, badge, locale = DEFAULT_LOCALE }: RoomCardProps) {
+  const dayOnly = isDayStayOnlyLocale(locale);
+  const dict = getDictionary(locale);
+  const tr = dict.rooms.roomTranslations[room.id];
+  const cheapest =
+    fromPrice ?? (dayOnly ? BASE_PRICES[room.priceClass].dayroom : getCheapestPrice(room.priceClass));
 
   const images = room.images.gallery?.length ? room.images.gallery : [room.images.thumbnail];
   const total = images.length;
@@ -118,9 +126,9 @@ export default function RoomCard({ room, fromPrice, originalFromPrice, badge }: 
 
   return (
     <Link
-      href={`/room/${room.id}`}
+      href={localeRoomPath(room.id, locale)}
       className="room-card"
-      aria-label={`Xem phòng ${room.name}`}
+      aria-label={dayOnly ? `View ${room.name}` : `Xem phòng ${room.name}`}
       onClickCapture={handleClickCapture}
     >
       <div
@@ -143,7 +151,7 @@ export default function RoomCard({ room, fromPrice, originalFromPrice, badge }: 
             <img
               key={idx}
               src={src}
-              alt={`${room.name} – ảnh ${idx + 1}`}
+              alt={dayOnly ? `${room.name} – photo ${idx + 1}` : `${room.name} – ảnh ${idx + 1}`}
               width="1080"
               height="1350"
               loading={idx === 0 ? 'eager' : 'lazy'}
@@ -153,7 +161,7 @@ export default function RoomCard({ room, fromPrice, originalFromPrice, badge }: 
           ))}
         </div>
 
-        <span className="room-badge">Tầng {room.floor}</span>
+        <span className="room-badge">{dict.rooms.floorLabel(room.floor)}</span>
         {badge && <span className="room-sale-badge">{badge}</span>}
 
         {total > 1 && (
@@ -162,7 +170,7 @@ export default function RoomCard({ room, fromPrice, originalFromPrice, badge }: 
               type="button"
               className="card-arrow prev"
               onClick={prevSlide}
-              aria-label={`Xem ảnh trước của phòng ${room.name}`}
+              aria-label={dayOnly ? `Previous photo of ${room.name}` : `Xem ảnh trước của phòng ${room.name}`}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M15 18l-6-6 6-6" />
@@ -172,7 +180,7 @@ export default function RoomCard({ room, fromPrice, originalFromPrice, badge }: 
               type="button"
               className="card-arrow next"
               onClick={nextSlide}
-              aria-label={`Xem ảnh sau của phòng ${room.name}`}
+              aria-label={dayOnly ? `Next photo of ${room.name}` : `Xem ảnh sau của phòng ${room.name}`}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M9 18l6-6-6-6" />
@@ -203,19 +211,28 @@ export default function RoomCard({ room, fromPrice, originalFromPrice, badge }: 
             <AreaIcon /> {room.area}m²
           </span>
           <span>
-            <GuestsIcon /> {room.guests} Khách
+            <GuestsIcon /> {dict.rooms.guestsLabel(room.guests)}
           </span>
           <span>
-            <FloorIcon /> Tầng {room.floor}
+            <FloorIcon /> {dict.rooms.floorLabel(room.floor)}
           </span>
         </div>
-        <p className="room-short-desc">{room.shortDesc}</p>
+        <p className="room-short-desc">{dayOnly && tr ? tr.shortDesc : room.shortDesc}</p>
         <div className="room-price">
           <span className="price-amount">
-            {originalFromPrice && originalFromPrice > cheapest && <s className="room-price-orig">{fmtVND(originalFromPrice)}</s>}
-            Từ {fmtVND(cheapest)}
+            {dayOnly ? (
+              <>
+                {originalFromPrice && originalFromPrice > cheapest && <s className="room-price-orig">{formatMoney(originalFromPrice, locale)}</s>}
+                {dict.rooms.fromPrefix} {formatMoney(cheapest, locale)}{dict.rooms.perNightSuffix}
+              </>
+            ) : (
+              <>
+                {originalFromPrice && originalFromPrice > cheapest && <s className="room-price-orig">{fmtVND(originalFromPrice)}</s>}
+                Từ {fmtVND(cheapest)}
+              </>
+            )}
           </span>
-          <span className="book-link">Xem phòng →</span>
+          <span className="book-link">{dict.rooms.viewRoomCta}</span>
         </div>
       </div>
     </Link>

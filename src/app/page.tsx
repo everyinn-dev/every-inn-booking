@@ -9,6 +9,8 @@ import Location from '../components/Location';
 import Footer from '../components/Footer';
 import HomeBooking from '../components/booking/HomeBooking';
 import GoogleTag from '../components/GoogleTag';
+import Branch2Schema from '../components/Branch2Schema';
+import FaqSection from '../components/FaqSection';
 import FloatingContact from '../components/FloatingContact';
 import RoomClassNavBar from '../components/RoomClassNavBar';
 import { branch2Enabled, loyaltyEnabled, roomPricingEnabled, webBookingEnabled } from '../lib/server/bff';
@@ -36,6 +38,7 @@ export default async function Home() {
   return (
     <>
       <GoogleTag />
+      {branch2On && <Branch2Schema />}
       <Header showSelfBooking={bookingOn} pricesLink={!roomPricingOn} />
       <Hero pricesLink={!roomPricingOn} />
       {/* LSB-4: omitted completely when WEB_BOOKING_ENABLED=false so prod guests see no self-booking UI */}
@@ -51,6 +54,7 @@ export default async function Home() {
       <Location showBranch2={branch2On} />
       {/* RP-4: with ROOM_PRICING_ENABLED each room page shows its own price; the table stays for prod (flag off) */}
       {!roomPricingOn && <Pricing showPremier={branch2On} campaigns={campaigns} />}
+      <FaqSection />
       <SharedValueStrip />
       <Footer showSelfBooking={bookingOn} showBranch2={branch2On} />
       <RoomClassNavBar showPremier={branch2On} />
