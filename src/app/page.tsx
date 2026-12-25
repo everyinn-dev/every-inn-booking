@@ -1,6 +1,6 @@
 import Header from '../components/Header';
 import Hero from '../components/Hero';
-import Rooms from '../components/Rooms';
+import Rooms, { SharedValueStrip } from '../components/Rooms';
 import Pricing from '../components/Pricing';
 import PromoShowcase from '../components/PromoShowcase';
 import LoyaltyLookup from '../components/LoyaltyLookup';
@@ -10,6 +10,7 @@ import Footer from '../components/Footer';
 import HomeBooking from '../components/booking/HomeBooking';
 import GoogleTag from '../components/GoogleTag';
 import FloatingContact from '../components/FloatingContact';
+import RoomClassNavBar from '../components/RoomClassNavBar';
 import { branch2Enabled, loyaltyEnabled, roomPricingEnabled, webBookingEnabled } from '../lib/server/bff';
 import { findRoomPrice, loadRoomPricing } from '../lib/server/roomPricing';
 import { ROOMS } from '../data/rooms';
@@ -50,7 +51,9 @@ export default async function Home() {
       <Location showBranch2={branch2On} />
       {/* RP-4: with ROOM_PRICING_ENABLED each room page shows its own price; the table stays for prod (flag off) */}
       {!roomPricingOn && <Pricing showPremier={branch2On} campaigns={campaigns} />}
+      <SharedValueStrip />
       <Footer showSelfBooking={bookingOn} showBranch2={branch2On} />
+      <RoomClassNavBar showPremier={branch2On} />
       <FloatingContact />
     </>
   );

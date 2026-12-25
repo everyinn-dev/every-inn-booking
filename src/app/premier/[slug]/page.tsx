@@ -14,6 +14,7 @@ import BranchMap from '../../../components/BranchMap';
 import GoogleReviews from '../../../components/GoogleReviews';
 import GoogleTag from '../../../components/GoogleTag';
 import FloatingContact from '../../../components/FloatingContact';
+import RoomClassNavBar from '../../../components/RoomClassNavBar';
 import { BRAND_PITCH, BRANCH_CBT } from '../../../data/branches';
 import { PREMIER_COMMON, PREMIER_LOCATION, PREMIER_ROOMS, getPremierRoom } from '../../../data/premierRooms';
 import { branch2Enabled, roomPricingEnabled, webBookingEnabled } from '../../../lib/server/bff';
@@ -152,6 +153,7 @@ export default async function PremierRoomPage({ params }: { params: Promise<{ sl
         <GoogleReviews branchId={BRANCH_CBT.id} compact />
       </main>
       <Footer showSelfBooking={bookingOn} showBranch2 />
+      <RoomClassNavBar showPremier={branch2On} activeClass="premier" />
       <FloatingContact />
     </>
   );

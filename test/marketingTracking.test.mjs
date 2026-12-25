@@ -134,14 +134,14 @@ describe("MKT-2: GoogleTag & lead click event classification + private route iso
       assert.equal(isPrivateTrackingPath(p), false, p);
     }
 
-    // GoogleTag & FloatingContact are mounted ONLY on public marketing pages, never in RootLayout or private pages
-    assert.doesNotMatch(read("../src/app/layout.tsx"), /GoogleTag|FloatingContact/);
+    // GoogleTag, FloatingContact & RoomClassNavBar are mounted ONLY on public marketing pages, never in RootLayout or private pages
+    assert.doesNotMatch(read("../src/app/layout.tsx"), /GoogleTag|FloatingContact|RoomClassNavBar/);
     for (const priv of [
       "../src/app/partner/layout.tsx",
       "../src/app/partner/page.tsx",
       "../src/app/nhan-phong/[key]/page.tsx",
     ]) {
-      assert.doesNotMatch(read(priv), /GoogleTag|FloatingContact|googletagmanager/, priv);
+      assert.doesNotMatch(read(priv), /GoogleTag|FloatingContact|RoomClassNavBar|googletagmanager/, priv);
     }
     for (const pub of [
       "../src/app/page.tsx",
@@ -150,7 +150,8 @@ describe("MKT-2: GoogleTag & lead click event classification + private route iso
     ]) {
       const src = read(pub);
       assert.match(src, /<GoogleTag \/>/, pub);
-      assert.match(src, /<FloatingContact \/>/, pub);
+      assert.match(src, /<FloatingContact/, pub);
+      assert.match(src, /<RoomClassNavBar/, pub);
     }
   });
 
@@ -186,6 +187,7 @@ describe("MKT-1: Official contact channels, anchors, and Google Ads promise pari
       "../src/components/Header.tsx",
       "../src/components/Rooms.tsx",
       "../src/components/FloatingContact.tsx",
+      "../src/components/RoomClassNavBar.tsx",
       "../src/components/RoomPricePanel.tsx",
       "../src/components/RoomBookingWidget.tsx",
       "../src/components/PriceNotes.tsx",
@@ -225,5 +227,44 @@ describe("MKT-1: Official contact channels, anchors, and Google Ads promise pari
     ]) {
       assert.ok(roomsSrc.includes(phrase), `missing "${phrase}" in Rooms.tsx`);
     }
+  });
+
+  it("MKT-1b: places SharedValueStrip right before Footer (not at top of #rooms), mobile class nav bar, and locale-aware right contact rail", () => {
+    const roomsSrc = read("../src/components/Rooms.tsx");
+    const homeSrc = read("../src/app/page.tsx");
+    const floatSrc = read("../src/components/FloatingContact.tsx");
+    const navSrc = read("../src/components/RoomClassNavBar.tsx");
+    const cssSrc = read("../src/app/globals.css");
+
+    // SharedValueStrip is NOT rendered inside default export Rooms()
+    const roomsExportBody = roomsSrc.slice(roomsSrc.indexOf("export default function Rooms"));
+    assert.doesNotMatch(roomsExportBody, /<SharedValueStrip/);
+
+    // SharedValueStrip IS rendered at the bottom of Home right before Footer
+    const roomsIdx = homeSrc.indexOf("<Rooms ");
+    const perksIdx = homeSrc.indexOf("<SharedValueStrip");
+    const footerIdx = homeSrc.indexOf("<Footer ");
+    assert.ok(roomsIdx !== -1 && perksIdx !== -1 && footerIdx !== -1, "Rooms, SharedValueStrip, Footer present on Home");
+    assert.ok(roomsIdx < perksIdx && perksIdx < footerIdx, "SharedValueStrip must appear after Rooms and right before Footer");
+
+    // Mobile horizontal class nav bar: "Hạng phòng" + Premier (gated) / Signature / Haven
+    assert.match(navSrc, /label = 'Hạng phòng'/);
+    assert.match(navSrc, /class-premier/);
+    assert.match(navSrc, /class-signature/);
+    assert.match(navSrc, /class-haven/);
+    assert.match(cssSrc, /@media \(min-width: 768px\)\s*\{\s*\.ei-class-bar\s*\{\s*display:\s*none;/);
+
+    // Right-edge vertical circular contact rail stacked bottom -> up (column-reverse):
+    // VI: Zalo -> Phone -> Messenger; Non-VI: single WhatsApp button
+    assert.match(cssSrc, /\.ei-float-contact\s*\{[\s\S]*?right:\s*12px;[\s\S]*?flex-direction:\s*column-reverse;/);
+    const [viBranch, nonViBranch] = floatSrc.split(/\)\s*:\s*\(/);
+    assert.ok(viBranch && nonViBranch, "FloatingContact branches by isVi");
+    const zaloIdx = viBranch.indexOf("is-zalo");
+    const phoneIdx = viBranch.indexOf("is-phone");
+    const msgIdx = viBranch.indexOf("is-messenger");
+    assert.ok(zaloIdx !== -1 && zaloIdx < phoneIdx && phoneIdx < msgIdx, "VI rail stacks Zalo -> Call -> Messenger bottom-up");
+    assert.doesNotMatch(viBranch, /is-whatsapp/, "VI floating rail excludes WhatsApp");
+    assert.match(nonViBranch, /is-whatsapp/, "Non-VI floating rail shows WhatsApp");
+    assert.doesNotMatch(nonViBranch, /is-zalo|is-phone|is-messenger/, "Non-VI floating rail shows ONLY WhatsApp");
   });
 });
