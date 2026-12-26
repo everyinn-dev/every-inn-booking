@@ -64,7 +64,7 @@ describe("MKT-1 / MKT-2: wrangler.jsonc & SITE_ORIGIN environment gating", () =>
     assert.equal(cfg.vars?.SITE_ORIGIN, "https://saigonliving.hi-everyinn.workers.dev");
     assert.equal(cfg.vars?.GOOGLE_ADS_ID, "AW-18651590715");
     assert.equal(cfg.vars?.GOOGLE_ADS_PAGEVIEW_SEND_TO, "AW-18651590715/HpezCPuV5tIdELvg4r1F");
-    assert.equal(cfg.vars?.GA4_MEASUREMENT_ID, "");
+    assert.equal(cfg.vars?.GA4_MEASUREMENT_ID, "G-41CML64NN9");
 
     assert.equal(cfg.env?.dev?.vars?.SITE_ORIGIN, "https://saigonliving-dev.hi-everyinn.workers.dev");
     assert.equal(cfg.env?.dev?.vars?.GOOGLE_ADS_ID, "");

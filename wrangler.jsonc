@@ -66,7 +66,7 @@
 		"SITE_ORIGIN": "https://saigonliving.hi-everyinn.workers.dev",
 		"GOOGLE_ADS_ID": "AW-18651590715",
 		"GOOGLE_ADS_PAGEVIEW_SEND_TO": "AW-18651590715/HpezCPuV5tIdELvg4r1F",
-		"GA4_MEASUREMENT_ID": ""
+		"GA4_MEASUREMENT_ID": "G-41CML64NN9"
 	},
 	// Workers Rate Limiting (per IP, short windows; long windows live in agent-core D1 — D4)
 	"ratelimits": [
