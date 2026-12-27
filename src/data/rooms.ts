@@ -32,10 +32,13 @@ export const LOGO_URL = `${CDN_BASE}/v1788681602/My%20Brand/LOGO_1_wbjveg.png`;
 // ── Image library ─────────────────────────────────────────────
 export const ROOM_IMAGES = {
   r101: [
-    'v1785587029/101_t0zzks.jpg',
-    'v1785586719/10_p2exbl.jpg',
-    'v1785586716/8_higuue.jpg',
-    'v1785586715/9_lslplx.jpg',
+    '/rooms/haven/101/01-1080.webp',
+    '/rooms/haven/101/02-1080.webp',
+    '/rooms/haven/101/03-1080.webp',
+    '/rooms/haven/101/04-1080.webp',
+    '/rooms/haven/101/05-1080.webp',
+    '/rooms/haven/101/06-1080.webp',
+    '/rooms/haven/101/07-1080.webp',
   ],
   r102: [
     'v1785587031/102_wxxqae.jpg',
@@ -48,10 +51,13 @@ export const ROOM_IMAGES = {
     'v1785586726/20_sc3x5z.jpg',
   ],
   r201: [
-    'v1785587029/201_mwm5gt.jpg',
-    'v1792340373/IMG_4614_xz2ecx.jpg',
-    'v1785586719/11_vvd21z.jpg',
-    'v1785586718/12_zgaln2.jpg',
+    '/rooms/haven/201/01-1080.webp',
+    '/rooms/haven/201/02-1080.webp',
+    '/rooms/haven/201/03-1080.webp',
+    '/rooms/haven/201/04-1080.webp',
+    '/rooms/haven/201/05-1080.webp',
+    '/rooms/haven/201/06-1080.webp',
+    '/rooms/haven/201/07-1080.webp',
   ],
   r202: [
     '/rooms/signature/202/01-1080.webp',
@@ -64,15 +70,13 @@ export const ROOM_IMAGES = {
     '/rooms/signature/202/08-1080.webp',
   ],
   r301: [
-    'v1785587031/301_nzykxw.jpg',
-    'v1792340338/IMG_4570_pjbehc.jpg',
-    'c_crop,w_1228,h_1536,x_100,y_0/v1792340335/IMG_4566_vugwzx.jpg',
-    'v1792340338/IMG_4584_h6zm3v.jpg',
-    'v1792340340/IMG_4508_yxxuum.jpg',
-    'v1785586714/7_arw0ue.jpg',
-    // Tạm off:
-    // 'v1785586717/6_nr2oqe.jpg',
-    // 'v1785586715/4_b1qbdo.jpg',
+    '/rooms/haven/301/01-1080.webp',
+    '/rooms/haven/301/02-1080.webp',
+    '/rooms/haven/301/03-1080.webp',
+    '/rooms/haven/301/04-1080.webp',
+    '/rooms/haven/301/05-1080.webp',
+    '/rooms/haven/301/06-1080.webp',
+    '/rooms/haven/301/07-1080.webp',
   ],
   r302: [
     'v1785587031/302_ilj56i.jpg',

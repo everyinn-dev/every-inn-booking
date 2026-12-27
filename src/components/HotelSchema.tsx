@@ -24,8 +24,8 @@ export default function HotelSchema() {
       'https://res.cloudinary.com/everyinn/image/upload/c_fill,w_1200,h_630,q_80,f_auto/v1785586726/20_sc3x5z.jpg',
       'https://res.cloudinary.com/everyinn/image/upload/c_fill,w_1920,h_1080,q_80,f_auto/v1785586463/36_iwxmar.jpg',
       'https://res.cloudinary.com/everyinn/image/upload/v1785587031/102_wxxqae.jpg',
-      'https://res.cloudinary.com/everyinn/image/upload/v1785587029/101_t0zzks.jpg',
-      'https://res.cloudinary.com/everyinn/image/upload/v1785587029/201_mwm5gt.jpg',
+      `${origin}/rooms/haven/101/01-1080.webp`,
+      `${origin}/rooms/haven/201/01-1080.webp`,
       `${origin}/rooms/signature/202/01-1080.webp`
     ],
     telephone: '+84985845514',
