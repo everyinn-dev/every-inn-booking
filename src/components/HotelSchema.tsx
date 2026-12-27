@@ -26,7 +26,7 @@ export default function HotelSchema() {
       'https://res.cloudinary.com/everyinn/image/upload/v1785587031/102_wxxqae.jpg',
       'https://res.cloudinary.com/everyinn/image/upload/v1785587029/101_t0zzks.jpg',
       'https://res.cloudinary.com/everyinn/image/upload/v1785587029/201_mwm5gt.jpg',
-      'https://res.cloudinary.com/everyinn/image/upload/v1785586468/new_tyggz1.jpg'
+      `${origin}/rooms/signature/202/01-1080.webp`
     ],
     telephone: '+84985845514',
     email: 'hi.everyinn@gmail.com',

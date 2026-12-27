@@ -106,7 +106,7 @@ export default async function RoomDetailPage({
     '@id': `${origin}/room/${room.id}#room`,
     name: room.name,
     description: `${room.shortDesc} Tại ${BRANCH_PXL.name}, ${BRANCH_PXL.address} ${BRAND_PITCH}`,
-    image: room.images.hero,
+    image: room.images.hero.startsWith('/') ? `${origin}${room.images.hero}` : room.images.hero,
     containedInPlace: {
       '@id': `${origin}/#hotel`,
     },

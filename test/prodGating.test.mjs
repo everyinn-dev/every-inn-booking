@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { beforeEach, describe, it } from "node:test";
 import { branch2Enabled, loyaltyEnabled, setBffTestEnv, webBookingEnabled } from "../src/lib/server/bff.ts";
 import { gateStorefront, isBranch2Room, searchPropertyId } from "../src/lib/server/branches.ts";
+import { getRoomById } from "../src/data/rooms.ts";
 
 const resolve = (rel) => fileURLToPath(new URL(rel, import.meta.url));
 
@@ -184,6 +185,20 @@ describe("production gating invariants", () => {
     for (const slug of ["s00", "s01", "s02", "s03"]) {
       assert.ok(existsSync(resolve(`../public/rooms/premier/${slug}/01-720.webp`)), slug);
       assert.ok(existsSync(resolve(`../public/rooms/premier/${slug}/01-1280.webp`)), slug);
+    }
+  });
+
+  it("Signature 202 photos are Cloudflare static WebP assets (720 + 1080) with all 8 slides present", () => {
+    const room = getRoomById("signature-202");
+    assert.ok(room);
+    assert.equal(room.images.thumbnail, "/rooms/signature/202/01-720.webp");
+    assert.equal(room.images.hero, "/rooms/signature/202/01-1080.webp");
+    assert.equal(room.images.gallery.length, 8);
+    for (let i = 1; i <= 8; i++) {
+      const n = String(i).padStart(2, "0");
+      assert.equal(room.images.gallery[i - 1], `/rooms/signature/202/${n}-1080.webp`);
+      assert.ok(existsSync(resolve(`../public/rooms/signature/202/${n}-720.webp`)), `${n}-720.webp`);
+      assert.ok(existsSync(resolve(`../public/rooms/signature/202/${n}-1080.webp`)), `${n}-1080.webp`);
     }
   });
 });
