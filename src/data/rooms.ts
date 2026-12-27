@@ -15,6 +15,7 @@ const CDN_BASE = `https://res.cloudinary.com/${CLOUDINARY_CLOUD_NAME}/image/uplo
 
 export const cdn = (path: string, tx: string = '') => {
   if (!path) return '';
+  if (path.startsWith('/')) return path;
   const match = path.match(/image\/upload\/(.*)$/);
   const relPath = match ? match[1] : path.replace(/^\//, '');
   if (relPath.startsWith('c_')) {
@@ -53,10 +54,14 @@ export const ROOM_IMAGES = {
     'v1785586718/12_zgaln2.jpg',
   ],
   r202: [
-    'v1785586468/new_tyggz1.jpg',
-    'v1785586467/33_jambf1.jpg',
-    'v1785586468/27_lqzefu.jpg',
-    'v1785586734/30_t0btcs.jpg',
+    '/rooms/signature/202/01-1080.webp',
+    '/rooms/signature/202/02-1080.webp',
+    '/rooms/signature/202/03-1080.webp',
+    '/rooms/signature/202/04-1080.webp',
+    '/rooms/signature/202/05-1080.webp',
+    '/rooms/signature/202/06-1080.webp',
+    '/rooms/signature/202/07-1080.webp',
+    '/rooms/signature/202/08-1080.webp',
   ],
   r301: [
     'v1785587031/301_nzykxw.jpg',
@@ -84,7 +89,7 @@ const makeImages = (paths: string | string[]) => {
   const arr = Array.isArray(paths) ? paths : [paths];
   const first = arr[0] || '';
   return {
-    thumbnail: cdn(first, 'c_fill,w_1080,h_1350,q_80,f_auto'),
+    thumbnail: first.endsWith('-1080.webp') ? first.replace('-1080.webp', '-720.webp') : cdn(first, 'c_fill,w_1080,h_1350,q_80,f_auto'),
     hero: cdn(first, 'c_fill,w_1080,h_1350,q_80,f_auto'),
     gallery: arr.map((p) => cdn(p, 'c_fill,w_1080,h_1350,q_80,f_auto')),
   };

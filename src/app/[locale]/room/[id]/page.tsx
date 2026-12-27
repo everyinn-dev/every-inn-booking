@@ -119,7 +119,7 @@ export default async function LocalizedRoomDetailPage({
     '@id': `${origin}/${locale}/room/${room.id}#room`,
     name: room.name,
     description: `${tr?.shortDesc ?? room.shortDesc} At ${branchAddr.name}, ${branchAddr.address}`,
-    image: room.images.hero,
+    image: room.images.hero.startsWith('/') ? `${origin}${room.images.hero}` : room.images.hero,
     containedInPlace: {
       '@id': `${origin}/#hotel`,
     },

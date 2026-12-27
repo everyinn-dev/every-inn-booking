@@ -147,18 +147,24 @@ export default function RoomCard({ room, fromPrice, originalFromPrice, badge, lo
           className="room-img-track"
           style={{ transform: `translateX(-${currentIndex * 100}%)` }}
         >
-          {images.map((src, idx) => (
-            <img
-              key={idx}
-              src={src}
-              alt={dayOnly ? `${room.name} – photo ${idx + 1}` : `${room.name} – ảnh ${idx + 1}`}
-              width="1080"
-              height="1350"
-              loading={idx === 0 ? 'eager' : 'lazy'}
-              decoding="async"
-              draggable={false}
-            />
-          ))}
+          {images.map((src, idx) => {
+            const isLocalWebp = src.endsWith('-1080.webp');
+            const smSrc = isLocalWebp ? src.replace('-1080.webp', '-720.webp') : src;
+            return (
+              <img
+                key={idx}
+                src={smSrc}
+                srcSet={isLocalWebp ? `${smSrc} 720w, ${src} 1080w` : undefined}
+                sizes={isLocalWebp ? '(min-width: 1024px) 420px, (min-width: 640px) 50vw, 100vw' : undefined}
+                alt={dayOnly ? `${room.name} – photo ${idx + 1}` : `${room.name} – ảnh ${idx + 1}`}
+                width="1080"
+                height="1350"
+                loading={idx === 0 ? 'eager' : 'lazy'}
+                decoding="async"
+                draggable={false}
+              />
+            );
+          })}
         </div>
 
         <span className="room-badge">{dict.rooms.floorLabel(room.floor)}</span>
