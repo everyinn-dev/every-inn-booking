@@ -16,7 +16,7 @@
 export type SeasonTheme = 'christmas';
 
 export const SEASON = {
-  enabled: true,
+  enabled: false,
   theme: 'christmas' as SeasonTheme,
   startsOn: null as string | null,      // YYYY-MM-DD (VN) — null = from now
   endsOn: '2027-01-05' as string | null, // YYYY-MM-DD (VN) — skin switches itself off after this day
