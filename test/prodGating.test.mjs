@@ -188,17 +188,25 @@ describe("production gating invariants", () => {
     }
   });
 
-  it("Signature 202 photos are Cloudflare static WebP assets (720 + 1080) with all 8 slides present", () => {
-    const room = getRoomById("signature-202");
-    assert.ok(room);
-    assert.equal(room.images.thumbnail, "/rooms/signature/202/01-720.webp");
-    assert.equal(room.images.hero, "/rooms/signature/202/01-1080.webp");
-    assert.equal(room.images.gallery.length, 8);
-    for (let i = 1; i <= 8; i++) {
-      const n = String(i).padStart(2, "0");
-      assert.equal(room.images.gallery[i - 1], `/rooms/signature/202/${n}-1080.webp`);
-      assert.ok(existsSync(resolve(`../public/rooms/signature/202/${n}-720.webp`)), `${n}-720.webp`);
-      assert.ok(existsSync(resolve(`../public/rooms/signature/202/${n}-1080.webp`)), `${n}-1080.webp`);
+  it("Signature 202 and Haven 101/201/301 photos are Cloudflare static WebP assets (720 + 1080)", () => {
+    const sets = [
+      { id: "signature-202", base: "/rooms/signature/202", count: 8 },
+      { id: "haven-101", base: "/rooms/haven/101", count: 7 },
+      { id: "haven-201", base: "/rooms/haven/201", count: 7 },
+      { id: "haven-301", base: "/rooms/haven/301", count: 7 },
+    ];
+    for (const s of sets) {
+      const room = getRoomById(s.id);
+      assert.ok(room, s.id);
+      assert.equal(room.images.thumbnail, `${s.base}/01-720.webp`, s.id);
+      assert.equal(room.images.hero, `${s.base}/01-1080.webp`, s.id);
+      assert.equal(room.images.gallery.length, s.count, s.id);
+      for (let i = 1; i <= s.count; i++) {
+        const n = String(i).padStart(2, "0");
+        assert.equal(room.images.gallery[i - 1], `${s.base}/${n}-1080.webp`, `${s.id}/${n}`);
+        assert.ok(existsSync(resolve(`../public${s.base}/${n}-720.webp`)), `${s.id}/${n}-720.webp`);
+        assert.ok(existsSync(resolve(`../public${s.base}/${n}-1080.webp`)), `${s.id}/${n}-1080.webp`);
+      }
     }
   });
 });
