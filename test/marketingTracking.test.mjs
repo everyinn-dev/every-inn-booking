@@ -265,7 +265,7 @@ describe("MKT-1: Official contact channels, anchors, and Google Ads promise pari
     assert.match(cssSrc, /@media \(min-width: 768px\)\s*\{\s*\.ei-class-bar\s*\{\s*display:\s*none;/);
 
     // Right-edge vertical circular contact rail stacked bottom -> up (column-reverse):
-    // VI: Zalo -> Phone -> Messenger; Non-VI: single WhatsApp button
+    // VI: Zalo -> Phone -> Messenger; Non-VI: WhatsApp -> Phone -> Instagram
     assert.match(cssSrc, /\.ei-float-contact\s*\{[\s\S]*?right:\s*12px;[\s\S]*?flex-direction:\s*column-reverse;/);
     const [viBranch, nonViBranch] = floatSrc.split(/\)\s*:\s*\(/);
     assert.ok(viBranch && nonViBranch, "FloatingContact branches by isVi");
@@ -274,7 +274,11 @@ describe("MKT-1: Official contact channels, anchors, and Google Ads promise pari
     const msgIdx = viBranch.indexOf("is-messenger");
     assert.ok(zaloIdx !== -1 && zaloIdx < phoneIdx && phoneIdx < msgIdx, "VI rail stacks Zalo -> Call -> Messenger bottom-up");
     assert.doesNotMatch(viBranch, /is-whatsapp/, "VI floating rail excludes WhatsApp");
-    assert.match(nonViBranch, /is-whatsapp/, "Non-VI floating rail shows WhatsApp");
-    assert.doesNotMatch(nonViBranch, /is-zalo|is-phone|is-messenger/, "Non-VI floating rail shows ONLY WhatsApp");
+    const enWaIdx = nonViBranch.indexOf("is-whatsapp");
+    const enPhoneIdx = nonViBranch.indexOf("is-phone");
+    const enIgIdx = nonViBranch.indexOf("is-ig");
+    assert.ok(enWaIdx !== -1 && enWaIdx < enPhoneIdx && enPhoneIdx < enIgIdx, "Non-VI rail stacks WhatsApp -> Call -> Instagram bottom-up");
+    assert.match(nonViBranch, /href=\{WHATSAPP_URL\}[\s\S]*?target="_blank"[\s\S]*?rel="noopener noreferrer"/, "Non-VI WhatsApp keeps target=_blank for iOS Safari beacon stability");
+    assert.doesNotMatch(nonViBranch, /is-zalo|is-messenger/, "Non-VI floating rail excludes Zalo & Messenger");
   });
 });
