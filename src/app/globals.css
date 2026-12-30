@@ -3712,6 +3712,8 @@ body:has(.ei-float-contact) > .scroll-top-btn {
 .ei-fc-circle.is-whatsapp { background: #1fa855; }
 .ei-fc-circle.is-zalo { background: #0068ff; }
 .ei-fc-circle.is-messenger { background: linear-gradient(45deg, #0099ff, #a033ff 60%, #ff5280); }
+.ei-fc-circle.is-ig { background: linear-gradient(45deg, #f09433, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888); }
+.ei-fc-circle.is-ig svg { width: 20px; height: 20px; }
 .ei-fc-circle.is-phone {
   background: var(--c-black);
   border: 1px solid rgba(196, 161, 115, 0.55);
