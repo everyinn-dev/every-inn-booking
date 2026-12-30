@@ -62,6 +62,7 @@ export function buildGtagInitScript(cfg: TrackingConfig): string {
   document.addEventListener('click', function(e) {
     if (/^\\/(partner|nhan-phong)(\\/|$)/i.test(window.location.pathname)) return;
     var t = e.target;
+    if (t && t.nodeType === 3) t = t.parentElement;
     if (!t || typeof t.closest !== 'function') return;
     var a = t.closest('a[href]');
     if (!a || !a.href) return;
@@ -77,9 +78,10 @@ export function buildGtagInitScript(cfg: TrackingConfig): string {
         event_category: 'lead',
         contact_channel: ch,
         link_url: a.href,
-        page_path: window.location.pathname
+        page_path: window.location.pathname,
+        transport_type: 'beacon'
       });
     }
-  });
+  }, true);
 })();`;
 }
