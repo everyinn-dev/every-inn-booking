@@ -147,12 +147,19 @@ describe("MKT-2: GoogleTag & lead click event classification + private route iso
       "../src/app/page.tsx",
       "../src/app/room/[id]/page.tsx",
       "../src/app/premier/[slug]/page.tsx",
+      "../src/app/[locale]/page.tsx",
+      "../src/app/[locale]/room/[id]/page.tsx",
+      "../src/app/[locale]/premier/[slug]/page.tsx",
     ]) {
       const src = read(pub);
       assert.match(src, /<GoogleTag \/>/, pub);
       assert.match(src, /<FloatingContact/, pub);
       assert.match(src, /<RoomClassNavBar/, pub);
     }
+    for (const policy of ["../src/app/chinh-sach/page.tsx", "../src/app/[locale]/policy/page.tsx"]) {
+      assert.match(read(policy), /PolicyPageView/, policy);
+    }
+    assert.match(read("../src/components/PolicyPageView.tsx"), /<GoogleTag \/>/);
   });
 
   it("builds idempotent gtag script with AW config, secondary pageview conversion, optional GA4, and private guard", () => {
@@ -166,6 +173,9 @@ describe("MKT-2: GoogleTag & lead click event classification + private route iso
     assert.match(script, /gtag\('event', 'conversion', \{ send_to: "AW-18651590715\/HpezCPuV5tIdELvg4r1F" \}\);/);
     assert.match(script, /window\.__eiTrackBound/);
     assert.match(script, /partner\|nhan-phong/);
+    assert.match(script, /transport_type:\s*'beacon'/);
+    assert.match(script, /t\.nodeType\s*===\s*3/);
+    assert.match(script, /\},\s*true\);/);
     for (const ev of ["contact_zalo", "contact_whatsapp", "contact_phone", "contact_messenger", "contact_instagram"]) {
       assert.ok(script.includes(ev), ev);
     }
